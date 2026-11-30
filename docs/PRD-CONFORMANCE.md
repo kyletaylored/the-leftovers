@@ -713,3 +713,7 @@ development running on `@astrojs/node` + SQLite `./data.db` + `./uploads`):
     Media Library.
   - **Non-goals still honoured:** Player accounts, squad placement, payments and
     checkout remain out of this site (in `platform/` or external providers).
+- **30 Nov 2026, deploys:** code pushed to `main` is deployed by Cloudflare's
+  Workers Builds instead of a GitHub Actions workflow, so no Cloudflare API
+  token is stored in this public repo. `.github/workflows/ci.yml` still builds
+  every pull request.

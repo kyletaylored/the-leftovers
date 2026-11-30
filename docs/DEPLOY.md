@@ -90,6 +90,34 @@ If the public domain ever changes, update `SITE` in `astro.config.mjs`.
 
 ---
 
+## 4a. Automatic deploys (Workers Builds)
+
+Pushes to `main` deploy through Cloudflare's **Workers Builds**, not GitHub
+Actions, so no Cloudflare API token is stored in this public repo. Pull
+requests are still checked by `.github/workflows/ci.yml`, which builds the
+Worker without any credentials.
+
+One-time setup in **Cloudflare Dashboard → Workers & Pages → `the-leftovers` →
+Settings → Build**:
+
+1. **Connect** the GitHub repository (this installs Cloudflare's GitHub app on
+   it).
+2. **Production branch:** `main`.
+3. **Build command:** `npm run build:cloudflare`.
+4. **Deploy command:** `npx wrangler deploy` (the default).
+5. **Build variable:** `NODE_VERSION=24`. The build runs a `.ts` script
+   directly with `node`, which needs a recent Node.
+6. **Builds for non-production branches: off.** A preview version uses the same
+   D1, R2 and KV bindings as the live site, so it would read and write real
+   content.
+
+Workers Builds doesn't wait for GitHub CI, so merge only once `ci.yml` passes.
+A failed build leaves the live site on the last good version. Build logs are
+under the Worker's **Deployments** tab. `npm run deploy:cloudflare` still works
+for a manual deploy from your machine.
+
+---
+
 ## 5. Passwordless Email & Google Sign-In for editors
 
 `astro.config.mjs` is pre-wired for **both** Google Sign-In and passwordless

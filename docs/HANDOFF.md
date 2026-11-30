@@ -1,7 +1,7 @@
 # Handoff: The Leftovers website
 
 **Start here** if you're picking this project up, whether you're a person or an
-agent. It covers what the site is, what state it's in (as of **28 Nov 2026**),
+agent. It covers what the site is, what state it's in (as of **30 Nov 2026**),
 how to work on it without breaking its rules, and what's left to do. Everything
 else in `docs/` goes deeper on one topic.
 
@@ -169,7 +169,7 @@ These are all recorded with their reasons in
 | PRD says | Built | Why |
 |---|---|---|
 | Svelte islands (§4) | **React 19 + shadcn/ui**, every island `client:visible` | Team's call, for tooling. Costs ~4× the JS, but mobile scores held |
-| Cloudflare Pages (§4.1) | **GitHub Pages** (`.github/workflows/deploy.yml`) | Team's call. Cloudflare config is committed and ready |
+| Cloudflare Pages (§4.1) | **Cloudflare Workers**, deployed by Workers Builds on each push to `main` | EmDash needs a server, D1 and R2. See [DEPLOY.md](DEPLOY.md#4a-automatic-deploys-workers-builds) |
 | 8-page site map (§5) | No About, Roster or Stats page for now | `/team` merged them, then was removed. An `/about` page is planned |
 | Free wordmark font, subset (§9) | **CC Monster Mash Worn**, licensed, **not** subset | The licence forbids subsetting. Per-domain licence, see `ATTRIBUTIONS.md` |
 | Discord as the hub (§8.3) | **No Discord**; `/join` form instead | The team doesn't run one right now. Discord UI hides itself while `social.discord` is empty |
@@ -276,11 +276,12 @@ node scripts/make-pattern-tiles.mjs   # regenerate the sand/seigaiha tiles
 npm run og               # after npm run build: screenshot /design/og-card into public/og-default.png
 ```
 
-- **Deploy = push to `main`.** GitHub Actions builds and publishes in about two
-  minutes. A failed `astro check` (a type error, or content that doesn't match
-  its schema) fails the build, and the live site keeps serving the last good
-  version.
-- **CMS edits land as commits on `main`**, so pull before you push.
+- **Deploy = push to `main`.** Cloudflare's Workers Builds builds and deploys
+  the Worker ([DEPLOY.md](DEPLOY.md#4a-automatic-deploys-workers-builds)). A
+  failed `astro check` fails the build, and the live site keeps serving the
+  last good version. Pull requests are checked by `.github/workflows/ci.yml`.
+- **Content edits don't touch the repo.** EmDash saves them to D1 and R2 and
+  they're live on publish, with no build.
 - Commit straight to `main` (that's this repo's history), or use a PR if the
   owner asks.
 - **Known build noise:** "collection products is empty"
@@ -369,13 +370,11 @@ inline-styled HTML into the repo.
    data only; retake them when those screens change. Check the copy with Matt,
    then set it to `published` for `/platform` and link it from the nav or `/join`.
 0. **Decide whether the homepage moves to blocks.** `/preview/home` matches   `index.astro` from `src/content/landing/home.yml`. Moving would make the   homepage editable in Pages CMS and take its copy out of the template, but   `index.astro` also emits the `WebSite` schema, which would need a home.
-1. **Move hosting to Cloudflare Pages.** This turns on the CSP and security
-   headers, real `_redirects` and preview deploys. Everything needed is
-   committed; the steps are in [DEPLOY.md](DEPLOY.md#moving-to-cloudflare-pages).
-   Until then `_headers` does nothing, so `/_astro/*` gets Cloudflare's 4-hour
-   browser cache instead of the year it asks for. A Cloudflare Cache Rule fixes
-   that without moving: when the URI path starts with `/_astro/`, set Browser
-   TTL to 1 year. Those filenames are hashed, so it's safe.
+1. **Finish the Cloudflare cutover (30 Nov 2026).** `theleftoverspb.com` now
+   runs on the Worker. Left for the owner: connect Workers Builds
+   ([DEPLOY.md](DEPLOY.md#4a-automatic-deploys-workers-builds)), set GitHub
+   Pages to None, and add the `theleftoverspb.com` OAuth callback URLs to the
+   Google and Discord apps.
 2. **Write the first blog post.** The blog is built (10 Nov 2026): the `posts`
    collection, `/blog`, post pages, drafts at `/preview/blog/<slug>`, RSS, and
    a "Latest blog posts" landing block ([EDITING.md](EDITING.md#writing-a-blog-post)).
