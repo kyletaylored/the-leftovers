@@ -1,32 +1,49 @@
 # Editing the site
 
-For whoever's running the site. **You don't need to install anything, and you
-can't break the site by typing in the wrong box** — if something's badly wrong
-the build fails and the live site just stays as it was.
+For whoever's running the site. **You don't need a GitHub account or any code
+tools, and you can't break the site by typing in the wrong box** — drafts stay
+private until you click **Publish**, and missing image descriptions are caught
+automatically before anything goes live.
 
-Everything below happens at **[app.pagescms.org](https://app.pagescms.org)**.
-Sign in with GitHub, pick the `the-leftovers` repo, and you'll see a sidebar
-with Team Members, Events, Shop items, Sponsors, Page copy, Landing pages, FAQs
-and Site settings.
+Everything below happens in **EmDash Admin Studio** at
+**`https://theleftoverspb.com/_emdash/admin`** (or
+`http://localhost:4321/_emdash/admin` when running locally). Sign in with
+**Google**, an **Email sign-in link**, or a **Passkey**, and you'll see your
+content in the sidebar: **Landing pages**, **Blog posts**, **Page copy**,
+**Events**, **Photo galleries**, **Videos**, **FAQs**, **Pre-order drops**,
+**Shop items**, **Sponsors**, **Team & Site Config**, plus **Bylines**,
+**Taxonomies**, **Sections**, **Widgets**, **Menus**, and **Media**.
 
-**Every save goes live in about a minute.** There's no publish button and no
-separate deploy step — hitting Save is publishing.
+**Drafts save safely; clicking Publish updates the live site immediately** — no
+waiting for a background build.
 
 ---
 
-## Team members
+## Organizers & author bylines
 
-**Team Members** lists the people who run The Leftovers, not players, who rotate
-by event. They appear on any landing page with a **Team members** block, such as
-the About draft. **Add an entry** with a **Name** and **Role**. The **Bio** is free text.
+**Bylines** (`/_emdash/admin/bylines`) holds the people who run The Leftovers
+and write blog recaps (not players, who rotate by event). Each byline powers
+both **blog post author credits** and any landing page with a **Team members**
+block (such as the About draft):
 
-**Contact email** and everything under **Socials** (Instagram, Facebook, TikTok,
-YouTube, Website) are optional, and only the ones you fill in will show. Anything
-here is public, so use an email address that's fine to share.
+- Set **Display name**, **Role / Title** (required), **Bio**, and optional
+  **Avatar** photo (make sure the photo has alt text in the Media Library).
+- **Website URL**, **Public Contact Email**, and social links (**Instagram**,
+  **Facebook**, **TikTok**, **YouTube**) are optional — only filled links show.
+- **Display Order** (`1`, `2`, `3`…) controls card order, and **Show in Team
+  Members Block** controls whether the card appears on the site while still
+  allowing the person to be credited on blog posts.
 
-**Photo alt text** is required. Describe what's in the photo; until there's a
-photo, the person's name is fine. **Sort order** sets who comes first. Turn on
-**Hide from site** to keep someone's details here without showing them.
+---
+
+## Reusable Sections & Widgets
+
+- **Sections** (`/_emdash/admin/sections`) are reusable rich-text callouts
+  (such as *How Event Sign-Up Works* or *Free-Agent Roster Callout*). Type `/`
+  inside any blog post, page, or pre-order pitch editor to drop one in.
+- **Widgets** (`/_emdash/admin/widgets`) manage the **Footer blurb**, **Footer
+  navigation columns**, and the **Blog categories/topics rail** without touching
+  code.
 
 ---
 
@@ -219,12 +236,13 @@ site handles the design, so a page always looks like the rest of the site.
    **Text only** elsewhere.
 4. Under **Sections**, add sections and fill them in. Drag the handle on a
    section to move it.
-5. Save, wait about two minutes, then open `/preview/your-page-title` to see it.
-   There's no live preview in the editor, so this is how you check your work.
-   Search engines can't see drafts, but anyone with the link can.
-6. When it looks right, set **Status** to **Published** and save. The page moves
-   to `/your-page-title`. Nothing links to it until you add it to the nav in
-   Site settings or link to it from another page.
+5. Click **Save** and open `/preview/your-page-slug` (for example `/preview/about`)
+   to review your draft right away. Search engines can't see drafts.
+6. When it looks right, click **Publish**. If any photo is missing alt text,
+   EmDash will tell you which image needs a description before publishing. Once
+   published, the page is live immediately at `/your-page-slug` (and `/` for the
+   `home` entry). Nothing links to a new page until you add it under **Menus**
+   or link to it from another page.
 
 | Section | Use it for |
 |---|---|
@@ -274,10 +292,10 @@ Two rules keep pages looking right:
    repeat the category as a tag.)
 7. Write the post. You can add headings, lists, links and photos. Every photo
    needs a description, for the same reason as alt text.
-8. Save, wait about two minutes, then open `/preview/blog/your-post-title` to
-   check it. Search engines can't see drafts, but anyone with the link can.
-9. When it looks right, set **Status** to **Published** and save. The post moves
-   to `/blog/your-post-title` and goes to the top of the blog.
+8. Click **Save** and open `/preview/blog/your-post-slug` to check your draft
+   immediately. Search engines can't see drafts.
+9. When it looks right, click **Publish**. The post goes live immediately at
+   `/blog/your-post-slug` and appears at the top of `/blog` and in site search.
 
 Tick **Feature at the top of the blog** to show a post in the large slot at the
 top of `/blog` even after newer posts arrive. Reading time is worked out for

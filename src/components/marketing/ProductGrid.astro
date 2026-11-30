@@ -12,11 +12,11 @@
  * island needed for show/hide), progressively enhanced — with JS disabled
  * every card stays visible.
  */
-import type { CollectionEntry } from 'astro:content';
+import type { ProductEntry } from '@/lib/cms';
 import ProductCard from '@/components/ProductCard.astro';
 
 interface Props {
-  products: CollectionEntry<'products'>[];
+  products: ProductEntry[];
   /** Category label per product, same length/order as `products`. Omit to
    *  render a plain grid with no filter row. */
   categories?: (string | undefined)[];

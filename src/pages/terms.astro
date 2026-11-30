@@ -1,17 +1,17 @@
 ---
-import { getEntry, render } from 'astro:content';
+import { PortableText } from 'emdash/ui';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PageHeader from '@/components/PageHeader.astro';
 import Section from '@/components/Section.astro';
 import Prose from '@/components/Prose.astro';
 import SummaryCard from '@/components/SummaryCard.astro';
 import Button from '@/components/Button.astro';
+import { getPageCopy } from '@/lib/cms';
 import { resolveHeroImages } from '@/lib/images';
 
-const page = await getEntry('pages', 'terms');
-if (!page) throw new Error('Missing content file: src/content/pages/terms.md');
+const page = await getPageCopy('terms');
+if (!page) throw new Error('Missing EmDash page entry: terms');
 const heroImages = await resolveHeroImages(page.data.heroImages);
-const { Content } = await render(page);
 ---
 
 <BaseLayout
@@ -29,7 +29,7 @@ const { Content } = await render(page);
   <Section tone="base">
     {page.data.summary.length > 0 && <SummaryCard points={page.data.summary} class="mb-12" />}
     <Prose>
-      <Content />
+      <PortableText value={page.data.content} />
     </Prose>
 
     <div class="mt-10 flex flex-wrap gap-3">

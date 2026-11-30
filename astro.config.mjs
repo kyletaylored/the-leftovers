@@ -1,9 +1,30 @@
 // @ts-check
 import { defineConfig, fontProviders } from 'astro/config';
-import sitemap from '@astrojs/sitemap';
-import sitemapNoindex from './integrations/sitemap-noindex.mjs';
+import cloudflare from '@astrojs/cloudflare';
+import node from '@astrojs/node';
 import react from '@astrojs/react';
 import tailwindcss from '@tailwindcss/vite';
+import { access, d1, kvCache, r2 } from '@emdash-cms/cloudflare';
+import { cloudflareEmail } from '@emdash-cms/cloudflare/plugins/cloudflare-email';
+import emdash, { local, memoryCache } from 'emdash/astro';
+import { google } from 'emdash/auth/providers/google';
+import { sqlite } from 'emdash/db';
+import { discord } from './src/auth/discord.ts';
+import { localDevEmail } from './src/plugins/local-dev-email.ts';
+import { requireMediaAlt } from './src/plugins/require-media-alt.ts';
+
+/**
+ * Local development (`npm run dev`, `npm run build`) runs on `@astrojs/node`
+ * backed by `./data.db` (SQLite) and `./uploads` on disk so contributors need
+ * zero cloud credentials locally.
+ *
+ * Setting `DEPLOY_TARGET=cloudflare` (or building inside Cloudflare Workers CI)
+ * switches to `@astrojs/cloudflare` with D1 (`DB`), R2 (`MEDIA`), and KV
+ * (`CACHE`) bindings from `wrangler.jsonc`.
+ */
+const isCloudflare =
+  process.env.DEPLOY_TARGET === 'cloudflare' ||
+  Boolean(process.env.CF_PAGES || process.env.WORKERS_CI);
 
 /**
  * The single source of truth for the site's public origin. Canonical URLs,
@@ -23,24 +44,69 @@ const LATIN =
 const LATIN_EXT =
   'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF';
 
+/** Shared white-label branding for `/_emdash/admin` and `/_emdash/admin/login`. */
+const adminBranding = {
+  logo: '/img/leftovers-logo.png',
+  siteName: 'The Leftovers',
+  footerLabel: 'The Leftovers',
+  favicon: '/favicon.svg',
+  hiddenNavItems: /** @type {import('emdash/astro').EmDashConfig['admin'] extends { hiddenNavItems?: infer H } ? H : never} */ ([
+    'comments',
+  ]),
+};
+
 export default defineConfig({
   site: SITE,
+  output: 'server',
+  adapter: isCloudflare
+    ? cloudflare({
+        imageService: { build: 'compile', runtime: 'cloudflare-binding' },
+      })
+    : node({ mode: 'standalone' }),
   trailingSlash: 'never',
-  // 'file' emits /about.html rather than /about/index.html, which matches
-  // trailingSlash: 'never' exactly — canonical URLs and the served paths are
-  // then the same string, with no redirect hop for a crawler to follow.
-  build: { format: 'file' },
   integrations: [
-    // No `filter` list here on purpose. Which pages stay out of the sitemap
-    // is decided by each page's robots meta tag: sitemapNoindex() (next)
-    // removes every page that says noindex. That covers the redirect stubs
-    // (/about, /roster, /stats), /design, the 404 page, and any page the
-    // team hides with the CMS's "Hide from search engines" box (seo.noindex).
-    // Hidden pages (Team, Events, Shop, Community, Nov 2026) are hidden that
-    // way, in their content files.
-    sitemap(),
-    sitemapNoindex(),
     react(),
+    emdash(
+      isCloudflare
+        ? {
+            database: d1({ binding: 'DB', session: 'auto' }),
+            storage: r2({ binding: 'MEDIA' }),
+            objectCache: kvCache({ binding: 'CACHE' }),
+            admin: adminBranding,
+            authProviders: [google(), discord()],
+            ...(process.env.CF_ACCESS_TEAM_DOMAIN
+              ? {
+                  auth: access({
+                    teamDomain: process.env.CF_ACCESS_TEAM_DOMAIN,
+                    audienceEnvVar: 'CF_ACCESS_AUDIENCE',
+                    defaultRole: 40,
+                  }),
+                }
+              : {}),
+            plugins: [
+              requireMediaAlt(),
+              cloudflareEmail({
+                binding: 'EMAIL',
+                from: {
+                  email: process.env.EMDASH_EMAIL_FROM || 'noreply@theleftoverspb.com',
+                  name: 'The Leftovers',
+                },
+                replyTo: 'leftoverspb.community@gmail.com',
+              }),
+            ],
+          }
+        : {
+            database: sqlite({ url: 'file:./data.db' }),
+            storage: local({
+              directory: './uploads',
+              baseUrl: '/_emdash/api/media/file',
+            }),
+            objectCache: memoryCache(),
+            admin: adminBranding,
+            authProviders: [google(), discord()],
+            plugins: [requireMediaAlt(), localDevEmail()],
+          },
+    ),
   ],
   vite: { plugins: [tailwindcss()] },
   image: {

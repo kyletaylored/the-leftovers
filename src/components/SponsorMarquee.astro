@@ -7,8 +7,8 @@
  * degrades to a plain static row. The duplicate copy is aria-hidden so the
  * logos aren't announced twice.
  */
-import { Image } from 'astro:assets';
-import type { CollectionEntry } from 'astro:content';
+import MediaImage from './MediaImage.astro';
+import type { SponsorEntry } from '@/lib/cms';
 import { resolveImage } from '@/lib/images';
 
 /**
@@ -18,7 +18,7 @@ import { resolveImage } from '@/lib/images';
  * through every logo twice and hits stops a screen reader never announces.
  */
 interface Props {
-  sponsors: CollectionEntry<'sponsors'>[];
+  sponsors: SponsorEntry[];
   class?: string;
 }
 const { sponsors, class: className = '' } = Astro.props;
@@ -44,7 +44,7 @@ const resolved = await Promise.all(
           >
             {resolved.map((sponsor) => {
               const inner = sponsor.asset ? (
-                <Image
+                <MediaImage
                   src={sponsor.asset}
                   alt={sponsor.logoAlt}
                   height={40}

@@ -1,7 +1,7 @@
 ---
-import { getCollection, getEntry } from 'astro:content';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PageHeader from '@/components/PageHeader.astro';
+import { getGalleries, getPageCopy } from '@/lib/cms';
 import { resolveHeroImages } from '@/lib/images';
 import Section from '@/components/Section.astro';
 import SocialEmbed from '@/components/SocialEmbed.astro';
@@ -9,13 +9,15 @@ import GallerySlideshow from '@/components/GallerySlideshow.astro';
 import NewsletterBlock from '@/components/NewsletterBlock.astro';
 import Button from '@/components/Button.astro';
 import Icon, { type IconName } from '@/components/brand/Icon.astro';
-import { site } from '@/lib/settings';
+import { getSite } from '@/lib/settings';
 
-const page = await getEntry('pages', 'community');
-if (!page) throw new Error('Missing content file: src/content/pages/community.md');
+const [site, page, galleries] = await Promise.all([
+  getSite(),
+  getPageCopy('community'),
+  getGalleries(),
+]);
+if (!page) throw new Error('Missing EmDash page entry: community');
 const heroImages = await resolveHeroImages(page.data.heroImages);
-
-const galleries = await getCollection('galleries');
 
 type Channel = { icon: IconName; name: string; href: string; what: string; cta: string };
 

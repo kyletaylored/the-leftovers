@@ -63,7 +63,8 @@
  * puts a Callout there), and `compact` makes the band shorter to suit it.
  */
 import { FULL_BLEED_SIZES, PHOTO_QUALITY } from '@/lib/layout';
-import { Image } from 'astro:assets';
+import MediaImage from '@/components/MediaImage.astro';
+import type { MediaSource } from '@/lib/images';
 import { impactShiftVars, toStyle } from '@/lib/impact';
 
 interface Stat {
@@ -74,8 +75,8 @@ interface Stat {
 export type ImpactTone = 'ink' | 'crimson' | 'forest';
 
 interface Props {
-  image: ImageMetadata;
-  imageAlt: string;
+  image: MediaSource;
+  imageAlt?: string;
   /** Which side the copy sits on; the photo fades toward it. */
   align?: 'left' | 'right';
   /** object-position for the photo, e.g. "70% 30%". */
@@ -145,7 +146,7 @@ const vars = toStyle({ ...impactShiftVars(shift, align, wash), '--impact-focus':
   style={vars}
 >
   <div class="impact-media relative lg:absolute lg:inset-0">
-    <Image
+    <MediaImage
       src={image}
       alt={imageAlt}
       widths={[640, 960, 1440, 1920, 2400]}
@@ -269,10 +270,10 @@ const vars = toStyle({ ...impactShiftVars(shift, align, wash), '--impact-focus':
   }
 
   /* ---- photo, treatment, fades ---------------------------------------- */
-  .impact-photo {
+  :global(.impact-photo) {
     object-position: var(--impact-focus);
   }
-  .impact[data-treatment='duotone'] img.impact-photo {
+  .impact[data-treatment='duotone'] :global(img.impact-photo) {
     filter: grayscale(1) contrast(1.25);
   }
   .impact-tint {
@@ -318,7 +319,7 @@ const vars = toStyle({ ...impactShiftVars(shift, align, wash), '--impact-focus':
       left: var(--impact-l, 0);
       right: var(--impact-r, 0);
     }
-    .impact-photo {
+    :global(.impact-photo) {
       transform: translateX(var(--impact-x, 0));
     }
 

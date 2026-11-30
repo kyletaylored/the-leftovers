@@ -8,10 +8,12 @@
  * Desktop (lg+): the full inline link row. A search icon (→ /search) sits
  * before the CTA at every width.
  */
-import { site } from '@/lib/settings';
+import { getSite } from '@/lib/settings';
 import Wordmark from './brand/Wordmark.astro';
 import MascotMark from './brand/MascotMark.astro';
 import Icon from './brand/Icon.astro';
+
+const site = await getSite();
 
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const isCurrent = (href: string) => (href === '/' ? path === '/' : path.startsWith(href));

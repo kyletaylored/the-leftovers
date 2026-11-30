@@ -12,7 +12,9 @@
  * the preview before fetching it. A page passing its own `ogImage` should
  * pass its size too, or the size tags are left out rather than guessed.
  */
-import { site } from '@/lib/settings';
+import { getSite } from '@/lib/settings';
+
+const site = await getSite();
 
 interface Props {
   title: string;

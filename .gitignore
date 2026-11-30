@@ -23,6 +23,13 @@ storybook-static
 .mcp.json
 GEMINI.md
 
+# EmDash local SQLite database, uploaded media, and copied seed assets
+data.db
+data.db-*
+uploads/
+seed/assets/
+.emdash/
+
 # Player platform: a separate private repo, nested here so it can share the
 # design system. See "Player platform" in AGENTS.md.
 platform/

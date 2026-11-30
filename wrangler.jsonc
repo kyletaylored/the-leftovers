@@ -1,0 +1,46 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "the-leftovers",
+  "account_id": "f501408654d6b217db364a1ae8e29da1",
+  "compatibility_date": "2026-09-16",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "theleftoverspb.com", "custom_domain": true },
+    { "pattern": "www.theleftoverspb.com", "custom_domain": true }
+  ],
+  "images": {
+    "binding": "IMAGES"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "the-leftovers-cms",
+      "database_id": "cbd5ab2d-d9e8-4903-91c0-8ca9821dedca"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "the-leftovers-media"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "CACHE",
+      "id": "bcd3a802acf8483f830ef9c5f75b5dc8"
+    },
+    {
+      "binding": "SESSION",
+      "id": "cb3b2dbd96c2441a966fc0877e45891f"
+    }
+  ],
+  "send_email": [
+    {
+      "name": "EMAIL"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

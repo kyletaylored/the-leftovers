@@ -12,20 +12,30 @@
  * BlogFilters (category and tag archives, a search box) sits above the lead
  * card. The page itself is left out of site search: it only repeats posts.
  */
-import { getEntry } from 'astro:content';
+import { getTaxonomyTerms, getWidgetArea } from 'emdash';
+import { PortableText } from 'emdash/ui';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PageHeader from '@/components/PageHeader.astro';
 import Section from '@/components/Section.astro';
+import Prose from '@/components/Prose.astro';
 import Button from '@/components/Button.astro';
+import Pill from '@/components/ui/Pill.astro';
 import MascotCallout from '@/components/MascotCallout.astro';
 import PostCard from '@/components/blog/PostCard.astro';
 import BlogFilters from '@/components/blog/BlogFilters.astro';
+import { getPageCopy } from '@/lib/cms';
 import { resolveHeroImages } from '@/lib/images';
-import { getPosts, leadPost, postHref, summarize } from '@/lib/posts';
-import { site } from '@/lib/settings';
+import { categoryHref, getPosts, leadPost, postHref, summarize, tagHref } from '@/lib/posts';
+import { getSite } from '@/lib/settings';
 
-const page = await getEntry('pages', 'blog');
-if (!page) throw new Error('Missing content file: src/content/pages/blog.md');
+const [site, page, blogRail, allCategories, allTags] = await Promise.all([
+  getSite(),
+  getPageCopy('blog'),
+  getWidgetArea('blog-rail').catch(() => null),
+  getTaxonomyTerms('category').catch(() => []),
+  getTaxonomyTerms('tag').catch(() => []),
+]);
+if (!page) throw new Error('Missing EmDash page entry: blog');
 const heroImages = await resolveHeroImages(page.data.heroImages);
 
 const posts = await Promise.all((await getPosts()).map((post) => summarize(post)));
@@ -88,6 +98,62 @@ const schema = posts.length
           <Button href="/events">See the schedule</Button>
           <Button href="/gallery" variant="ghost">Browse the gallery</Button>
         </MascotCallout>
+      </Section>
+    )
+  }
+
+  {
+    blogRail && blogRail.widgets.length > 0 && (
+      <Section tone="alt" eyebrow="Browse & Connect" title={blogRail.label ?? 'Around the blog'}>
+        <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {blogRail.widgets.map((widget) => {
+            if (widget.type === 'content' && widget.content?.length) {
+              return (
+                <div class="rounded-sm border border-ink-600 bg-ink-800 p-5 sm:col-span-2 lg:col-span-1">
+                  {widget.title && <h3 class="title-sm mb-2 text-base text-bone">{widget.title}</h3>}
+                  <Prose class="text-sm">
+                    <PortableText value={widget.content} />
+                  </Prose>
+                </div>
+              );
+            }
+            if (widget.type === 'component' && widget.componentId === 'core:categories' && allCategories.length > 0) {
+              return (
+                <div class="rounded-sm border border-ink-600 bg-ink-800 p-5">
+                  <h3 class="title-sm mb-3 text-sm tracking-[0.18em] text-bone">{widget.title ?? 'Categories'}</h3>
+                  <ul class="flex flex-wrap gap-2">
+                    {allCategories.map((term) => (
+                      <li>
+                        <a href={categoryHref(term.slug)} class="tap inline-flex items-center">
+                          <Pill tone="gold" size="sm">{term.label}</Pill>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            }
+            if (widget.type === 'component' && widget.componentId === 'core:tags' && allTags.length > 0) {
+              return (
+                <div class="rounded-sm border border-ink-600 bg-ink-800 p-5">
+                  <h3 class="title-sm mb-3 text-sm tracking-[0.18em] text-bone">{widget.title ?? 'Topics'}</h3>
+                  <ul class="flex flex-wrap gap-1.5">
+                    {allTags.slice(0, 12).map((term) => (
+                      <li>
+                        <a href={tagHref(term.label)} class="tap group inline-flex items-center">
+                          <Pill tone="outline" size="sm" class="transition-colors group-hover:bg-gold group-hover:text-ink">
+                            {term.label}
+                          </Pill>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            }
+            return null;
+          })}
+        </div>
       </Section>
     )
   }

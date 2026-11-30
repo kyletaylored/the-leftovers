@@ -1,16 +1,8 @@
-# Pull-request check: does the site build?
+# Pull-request check: does the site & Worker bundle build cleanly?
 #
-# This is the only check a PR gets. It runs the same `npm ci` + `npm run build`
-# as the deploy (`astro check` for types and content schemas, then the full
-# static build) and nothing else: no Pages artifact upload, no deploy job, and
-# read-only permissions. Publishing lives in deploy.yml, which only runs on
-# `main`.
-#
-# It has its own concurrency group per PR, separate from the deploy's `pages`
-# group. When both workflows shared one group, PR builds queued behind live
-# deploys, and a newer queued run cancelled an older one, so a PR check could
-# be cancelled by an unrelated merge (seen Nov 2026). A new push to the same
-# PR still cancels that PR's previous build, since only the latest matters.
+# Runs `npm ci` + `npm run build:cloudflare` (`components-doc.ts --check`,
+# `astro check`, and the `@astrojs/cloudflare` Worker + static asset build)
+# with read-only permissions and zero cloud credentials required.
 
 name: CI
 
@@ -28,8 +20,6 @@ concurrency:
 jobs:
   build:
     name: Build
-    # Pinned rather than `ubuntu-latest`, so a runner-image rollover can't
-    # change the build under us. Keep in sync with deploy.yml.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -37,19 +27,21 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          # Same alias as deploy.yml; see the note there.
           node-version: lts/*
           cache: npm
 
       - name: Install dependencies
         run: npm ci
 
-      # `astro check && astro build`: type errors or content that doesn't match
-      # its schema fail the PR here, before anything reaches main.
-      - name: Build
-        run: npm run build
+      - name: Validate seed schema
+        run: npm run seed:validate
 
-      # Same guard as the deploy: the custom domain must survive the build.
-      - name: Verify CNAME
+      - name: Build Cloudflare Worker & assets
+        run: npm run build:cloudflare
+        env:
+          DEPLOY_TARGET: cloudflare
+
+      - name: Verify static assets output
         run: |
-          test -f dist/CNAME || { echo "::error::dist/CNAME missing — public/CNAME should be copied by the build"; exit 1; }
+          test -f dist/client/CNAME || { echo "::error::dist/client/CNAME missing — public/CNAME should be copied by the build"; exit 1; }
+          test -f dist/server/entry.mjs || { echo "::error::dist/server/entry.mjs missing"; exit 1; }

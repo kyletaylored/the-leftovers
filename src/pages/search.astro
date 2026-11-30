@@ -1,33 +1,174 @@
 ---
 /**
- * /search: site-wide search (SiteSearch island, Pagefind). Copy comes from
- * src/content/pages/search.md. Always noindex: a search page has nothing of
- * its own for Google, and it is left out of its own index.
- *
- * The island is the one above-the-fold island on the site (PRD-CONFORMANCE,
- * Nov 2026): the search box is the whole page. It still hydrates
- * client:visible, and its server-rendered form is a plain GET to this page,
- * so the layout doesn't shift and submitting before hydration still works.
+ * /search — live full-text search powered by EmDash's SQLite FTS5 index across
+ * Landing Pages, Blog Posts, Page Copy, Events, Pre-Orders, and FAQs.
  */
-import { getEntry } from 'astro:content';
+import { search as emdashSearch } from 'emdash';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PageHeader from '@/components/PageHeader.astro';
 import Section from '@/components/Section.astro';
-import SiteSearch from '@/components/SiteSearch.tsx';
+import Pill from '@/components/ui/Pill.astro';
+import Icon from '@/components/brand/Icon.astro';
+import MascotCallout from '@/components/MascotCallout.astro';
+import { getPageCopy } from '@/lib/cms';
 
-const page = await getEntry('pages', 'search');
-if (!page) throw new Error('Missing content file: src/content/pages/search.md');
+const page = await getPageCopy('search');
+const q = (Astro.url.searchParams.get('q') ?? '').trim();
+const filterCol = Astro.url.searchParams.get('type') ?? 'all';
+
+const SEARCHABLE = [
+  { slug: 'all', label: 'Everything' },
+  { slug: 'posts', label: 'Blog posts' },
+  { slug: 'events', label: 'Events' },
+  { slug: 'pages', label: 'Pages' },
+  { slug: 'landing', label: 'Landing pages' },
+  { slug: 'faqs', label: 'FAQs' },
+] as const;
+
+const validCols = ['landing', 'posts', 'pages', 'events', 'preorders', 'faqs'];
+const targetCols = filterCol !== 'all' && validCols.includes(filterCol) ? [filterCol] : validCols;
+
+const results = q
+  ? await emdashSearch(q, {
+      collections: targetCols,
+      status: 'published',
+      limit: 30,
+    })
+  : { items: [] };
+
+function hrefFor(item: { collection: string; slug?: string | null; id: string }): string {
+  const s = item.slug ?? item.id;
+  switch (item.collection) {
+    case 'posts':
+      return `/blog/${s}`;
+    case 'events':
+      return `/events#${s}`;
+    case 'faqs':
+      return `/join#${s}`;
+    case 'preorders':
+      return `/preorder/${s}`;
+    case 'landing':
+      return s === 'home' ? '/' : `/${s}`;
+    case 'pages':
+      return `/${s}`;
+    default:
+      return `/${s}`;
+  }
+}
+
+const labelFor = (col: string) =>
+  ({
+    posts: 'Blog',
+    events: 'Event',
+    faqs: 'FAQ',
+    preorders: 'Pre-Order',
+    landing: 'Page',
+    pages: 'Page',
+  })[col] ?? col;
 ---
 
 <BaseLayout
   noindex
-  title={page.data.seo.title ?? page.data.title}
-  description={page.data.seo.description ?? page.data.intro}
+  title={page?.data.seo.title ?? page?.data.title ?? 'Search'}
+  description={page?.data.seo.description ?? page?.data.intro}
 >
-  <PageHeader eyebrow={page.data.eyebrow} title={page.data.title} intro={page.data.intro} />
+  <PageHeader
+    eyebrow={page?.data.eyebrow ?? 'Find it'}
+    title={page?.data.title ?? 'Search'}
+    intro={page?.data.intro}
+  />
+
   <Section tone="base">
     <div class="mx-auto max-w-3xl">
-      <SiteSearch client:visible />
+      <form method="get" action="/search" role="search" class="space-y-4">
+        <div>
+          <label for="site-search-input" class="field-label">Search the site</label>
+          <div class="mt-2 flex gap-2">
+            <input
+              id="site-search-input"
+              type="search"
+              name="q"
+              value={q}
+              placeholder="Events, squads, FAQs, recaps…"
+              class="field-input flex-1"
+              autofocus={!q}
+            />
+            {filterCol !== 'all' && <input type="hidden" name="type" value={filterCol} />}
+            <button
+              type="submit"
+              class="tap inline-flex items-center gap-2 rounded-sm bg-crimson px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] text-bone transition-colors hover:bg-crimson-600"
+            >
+              <Icon name="search" class="size-4" />
+              Search
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2" aria-label="Filter by content type">
+          {
+            SEARCHABLE.map((tab) => {
+              const active = filterCol === tab.slug;
+              const params = new URLSearchParams();
+              if (q) params.set('q', q);
+              if (tab.slug !== 'all') params.set('type', tab.slug);
+              const href = `/search${params.toString() ? `?${params.toString()}` : ''}`;
+              return (
+                <a
+                  href={href}
+                  aria-current={active ? 'true' : undefined}
+                  class:list={[
+                    'tap inline-flex items-center rounded-full px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.12em] transition-colors',
+                    active
+                      ? 'bg-gold text-ink'
+                      : 'border border-ink-600 text-bone-muted hover:border-gold/60 hover:text-bone',
+                  ]}
+                >
+                  {tab.label}
+                </a>
+              );
+            })
+          }
+        </div>
+      </form>
+
+      {
+        q && (
+          <div class="mt-10">
+            <p class="eyebrow mb-4">
+              {results.items.length} {results.items.length === 1 ? 'result' : 'results'} for “{q}”
+            </p>
+
+            {results.items.length > 0 ? (
+              <ul class="space-y-4">
+                {results.items.map((item) => (
+                  <li class="rounded-sm border border-ink-600 bg-ink-800 p-5 transition-colors hover:border-gold/50">
+                    <div class="flex items-center gap-2">
+                      <Pill tone="gold" size="sm">{labelFor(item.collection)}</Pill>
+                    </div>
+                    <h2 class="title-sm mt-2 text-lg text-bone">
+                      <a href={hrefFor(item)} class="hover:text-gold-300 underline-offset-4 hover:underline">
+                        {item.title}
+                      </a>
+                    </h2>
+                    {item.snippet && (
+                      <p
+                        class="mt-2 text-sm leading-relaxed text-bone-muted [&_mark]:rounded-xs [&_mark]:bg-gold/25 [&_mark]:px-1 [&_mark]:text-bone"
+                        set:html={item.snippet}
+                      />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <MascotCallout
+                as="h2"
+                title="Nothing matched that search"
+                body="Try a shorter word, an event city, or check the schedule and FAQ directly."
+              />
+            )}
+          </div>
+        )
+      }
     </div>
   </Section>
 </BaseLayout>

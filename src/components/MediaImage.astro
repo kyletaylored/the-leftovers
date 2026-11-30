@@ -1,0 +1,183 @@
+---
+/**
+ * MediaImage — renders either an EmDash Media Library object (via EmDash's
+ * wrapped `/_image` endpoint, reading from `./uploads` locally and R2 in
+ * production) or a build-time Astro `ImageMetadata` asset (used for brand
+ * graphics and `/design` specimens).
+ *
+ * Why this renders a direct `<img>` for `EmDashMedia` instead of `emdash/ui`'s
+ * `<Image>`:
+ * 1. `emdash/ui` `<Image>` hardcodes `layout="constrained"` on `<AstroImage>`,
+ *    which injects `data-astro-image-fit="cover"` + `[data-astro-image] { height: auto }`
+ *    and crops height-constrained logos (`LogoStrip`, `SponsorMarquee`) with
+ *    server-side `fit=cover`.
+ * 2. When only `width` or only `height` is passed, `emdash/ui` `<Image>` pairs
+ *    the caller's dimension with the *unscaled* other dimension from the source
+ *    image (`finalWidth = width ?? img.width; finalHeight = height ?? img.height`),
+ *    cropping landscape photos into portrait boxes.
+ *
+ * Here, responsive `widths` and single-axis `width`/`height` always scale
+ * proportionally from the asset's natural aspect ratio without server-side
+ * cropping, leaving framing (`object-contain` vs `object-cover`) to the
+ * component's own Tailwind classes—matching `<AstroImage layout="none">` 1:1.
+ */
+import { Image as AstroImage } from 'astro:assets';
+import {
+  emdashTransformUrl,
+  isEmDashMedia,
+  mediaDimensions,
+  mediaUrl,
+  type EmDashMedia,
+  type MediaSource,
+} from '@/lib/images';
+
+interface Props {
+  src: MediaSource;
+  alt?: string;
+  widths?: number[];
+  width?: number;
+  height?: number;
+  sizes?: string;
+  quality?: number | 'low' | 'mid' | 'high' | 'max';
+  loading?: 'eager' | 'lazy';
+  fetchpriority?: 'high' | 'low' | 'auto';
+  decoding?: 'async' | 'sync' | 'auto';
+  class?: string;
+  style?: string;
+}
+
+const {
+  src,
+  alt,
+  widths,
+  width,
+  height,
+  sizes,
+  quality,
+  loading = 'lazy',
+  fetchpriority,
+  decoding = 'async',
+  class: className,
+  style,
+} = Astro.props;
+
+const resolvedAlt = alt ?? (isEmDashMedia(src) ? (src.alt ?? '') : '');
+
+function buildEmDashImgAttrs(media: EmDashMedia) {
+  const rawUrl = mediaUrl(media, Astro.locals.emdash?.getPublicMediaUrl);
+  if (!rawUrl) return null;
+
+  const { width: origW, height: origH } = mediaDimensions(media);
+  const ratio = origW / origH;
+
+  // Explicit fixed box (`width` + `height` without `widths`, e.g. 96×96 avatar)
+  if (width && height && !widths?.length) {
+    const w1 = Math.min(origW, width);
+    const h1 = Math.min(origH, height);
+    const w2 = Math.min(origW, width * 2);
+    const h2 = Math.round(h1 * (w2 / w1));
+    const url1 = emdashTransformUrl(rawUrl, { width: w1, height: h1, quality });
+    const srcset =
+      w2 > w1
+        ? `${url1} 1x, ${emdashTransformUrl(rawUrl, { width: w2, height: h2, quality })} 2x`
+        : undefined;
+    return {
+      src: url1,
+      srcset,
+      width: w1,
+      height: h1,
+    };
+  }
+
+  // Height-driven logos (`LogoStrip`, `SponsorMarquee`) — preserve exact natural
+  // aspect ratio and transform by width only so neither square nor wide logos crop.
+  if (height && !width) {
+    const displayH = Math.min(origH, height);
+    const displayW = Math.max(1, Math.round(displayH * ratio));
+    const candidateWidths = widths?.length
+      ? widths.map((hOrW) => Math.min(origW, Math.max(1, Math.round(hOrW * Math.max(1, ratio)))))
+      : [displayW, Math.min(origW, displayW * 2)];
+    const uniqueWidths = [...new Set(candidateWidths)].sort((a, b) => a - b);
+    const maxW = uniqueWidths[uniqueWidths.length - 1] ?? displayW;
+    return {
+      src: emdashTransformUrl(rawUrl, { width: maxW, quality }),
+      srcset:
+        uniqueWidths.length > 1
+          ? uniqueWidths
+              .map((w) => `${emdashTransformUrl(rawUrl, { width: w, quality })} ${w}w`)
+              .join(', ')
+          : undefined,
+      width: displayW,
+      height: displayH,
+    };
+  }
+
+  // Responsive `widths` or single `width` — scale proportionally by width only.
+  const requestedWidths = widths?.length ? widths : [width ?? origW];
+  const capped = requestedWidths.filter((w) => w <= origW);
+  const effectiveWidths = [...new Set(capped.length > 0 ? capped : [origW])].sort((a, b) => a - b);
+  const maxW = effectiveWidths[effectiveWidths.length - 1] ?? origW;
+  const displayH = Math.max(1, Math.round(maxW / ratio));
+
+  return {
+    src: emdashTransformUrl(rawUrl, { width: maxW, quality }),
+    srcset:
+      effectiveWidths.length > 1
+        ? effectiveWidths
+            .map((w) => `${emdashTransformUrl(rawUrl, { width: w, quality })} ${w}w`)
+            .join(', ')
+        : undefined,
+    width: maxW,
+    height: displayH,
+  };
+}
+
+const emdashAttrs = isEmDashMedia(src) ? buildEmDashImgAttrs(src) : null;
+---
+
+{
+  isEmDashMedia(src) ? (
+    emdashAttrs && (
+      <img
+        src={emdashAttrs.src}
+        srcset={emdashAttrs.srcset}
+        sizes={emdashAttrs.srcset ? sizes : undefined}
+        width={emdashAttrs.width}
+        height={emdashAttrs.height}
+        alt={resolvedAlt}
+        loading={loading}
+        fetchpriority={fetchpriority}
+        decoding={decoding}
+        class={className}
+        style={style}
+      />
+    )
+  ) : width && height ? (
+    <AstroImage
+      src={src}
+      alt={resolvedAlt}
+      width={width}
+      height={height}
+      quality={quality}
+      loading={loading}
+      fetchpriority={fetchpriority}
+      decoding={decoding}
+      class={className}
+      style={style}
+    />
+  ) : (
+    <AstroImage
+      src={src}
+      alt={resolvedAlt}
+      widths={widths}
+      height={height}
+      sizes={sizes}
+      quality={quality}
+      loading={loading}
+      fetchpriority={fetchpriority}
+      decoding={decoding}
+      class={className}
+      style={style}
+    />
+  )
+}

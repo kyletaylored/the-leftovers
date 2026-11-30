@@ -12,12 +12,13 @@
  * without a `href` is a plain image; with one it is a link with a 44px target.
  * A missing asset falls back to the name as text rather than a broken image.
  */
-import { Image } from 'astro:assets';
+import MediaImage from './MediaImage.astro';
+import type { MediaSource } from '@/lib/images';
 
 export interface LogoItem {
   name: string;
   /** Resolved asset, or undefined to fall back to the name as text. */
-  src?: ImageMetadata;
+  src?: MediaSource;
   alt: string;
   href?: string;
 }
@@ -42,7 +43,7 @@ const heights = { sm: 'h-12 sm:h-14', md: 'h-16 sm:h-20' } as const;
       <ul class="flex flex-wrap items-center justify-center gap-x-10 gap-y-6 sm:gap-x-14">
         {items.map((item) => {
           const inner = item.src ? (
-            <Image
+            <MediaImage
               src={item.src}
               alt={item.alt}
               height={160}

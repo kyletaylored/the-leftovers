@@ -1,23 +1,30 @@
 ---
 /**
- * Draft landing pages, for the team to review before publishing. Pages CMS
- * has no live preview, so this is the preview: save a draft, wait for the
- * deploy, open /preview/<slug>. Always noindex, which also keeps drafts out
- * of the sitemap (see sitemapNoindex in astro.config.mjs). Nothing links here.
+ * Draft landing page previews (`/preview/<slug>`), backed by EmDash `landing`.
  */
-import type { GetStaticPaths } from 'astro';
-import { getCollection } from 'astro:content';
+import { decodeSlug } from 'emdash';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import BlockRenderer from '@/components/BlockRenderer.astro';
+import { getLandingPage } from '@/lib/cms';
 
-export const getStaticPaths = (async () => {
-  const pages = await getCollection('landing', ({ data }) => data.status === 'draft');
-  return pages.map((page) => ({ params: { slug: page.id }, props: { page } }));
-}) satisfies GetStaticPaths;
+const slug = decodeSlug(Astro.params.slug);
+if (!slug) {
+  Astro.response.status = 404;
+  return Astro.rewrite('/404');
+}
 
-const { data } = Astro.props.page;
+const page = await getLandingPage(slug, { allowDraft: true });
+if (!page) {
+  Astro.response.status = 404;
+  return Astro.rewrite('/404');
+}
+
+const { data } = page;
 ---
 
 <BaseLayout title={`Draft: ${data.title}`} description={data.seo.description} noindex>
+  <p class="bg-gold px-4 py-2.5 text-center text-sm font-bold text-ink">
+    Draft preview. Search engines are told to skip this URL.
+  </p>
   <BlockRenderer hero={data.hero} sections={data.sections} />
 </BaseLayout>

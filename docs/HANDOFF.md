@@ -1,7 +1,7 @@
 # Handoff: The Leftovers website
 
 **Start here** if you're picking this project up, whether you're a person or an
-agent. It covers what the site is, what state it's in (as of **20 Nov 2026**),
+agent. It covers what the site is, what state it's in (as of **28 Nov 2026**),
 how to work on it without breaking its rules, and what's left to do. Everything
 else in `docs/` goes deeper on one topic.
 
@@ -11,8 +11,8 @@ else in `docs/` goes deeper on one topic.
 | [`AGENTS.md`](../AGENTS.md) | The rules for changing code: design system, components, verification |
 | [`PRD.md`](PRD.md) | The original v1 spec. Every "§n" in the repo points here |
 | [`PRD-CONFORMANCE.md`](PRD-CONFORMANCE.md) | Section by section: what shipped, what deviates from the PRD and why |
-| [`EDITING.md`](EDITING.md) | Content editing for the team, no code (Pages CMS) |
-| [`DEPLOY.md`](DEPLOY.md) | Hosting, domain, CMS setup, the Cloudflare move |
+| [`EDITING.md`](EDITING.md) | Content editing for the team, no code (EmDash Admin Studio) |
+| [`DEPLOY.md`](DEPLOY.md) | Cloudflare Workers + D1 + R2 + EmDash setup & deployment |
 | [`PREORDERS.md`](PREORDERS.md) · [`JOIN.md`](JOIN.md) | How the two on-site forms submit, and their Google Forms |
 | [`ANALYTICS.md`](ANALYTICS.md) | Google Tag Manager and Datadog RUM, both behind the cookie banner |
 | [`COMPONENTS.md`](COMPONENTS.md) | Generated component brief for AI agents: rules, page recipes, classes, every component's options |
@@ -41,14 +41,16 @@ Live at **https://theleftoverspb.com**. The repo is
 These come straight from the PRD (§1, §2, §4). Don't break them without the
 team deciding to:
 
-- **No backend, no database, no accounts.** It's a static site. Content is
-  flat files in this repo. Anything dynamic goes to a free third party: orders
-  and join requests go to Google Forms, the mailing list posts to its provider,
-  and the store is an external link.
-- **$0 to run.** Free hosting, free CMS, no subscriptions.
-- **A non-developer can update it.** Team members, events, landing pages and
-  pre-orders are all editable in Pages CMS. A save is a commit to `main`, and
-  that triggers a deploy.
+- **No player accounts, roster backend, or self-hosted checkout on this site.**
+  EmDash CMS (`/_emdash/admin`) powers editorial content only. Orders and join
+  requests go to Google Forms (or the separate `platform/` player app), the
+  mailing list posts to its provider, and the store is an external link.
+- **Near-\$0 to run.** Runs within Cloudflare Workers + D1 + R2 + KV free tiers,
+  with free local SQLite + disk storage in development.
+- **A non-developer can update it without GitHub.** Team members, events, visual
+  block landing pages, blog posts, galleries, pre-orders, menus and site
+  settings are editable in EmDash Admin Studio (`/_emdash/admin`) using passkey
+  sign-in, instant draft previews, and one-click publishing.
 - **Mobile-first, fast, and SEO-correct are launch requirements**, not polish
   (§10). Lighthouse mobile scores are ≥ 90 everywhere, and in practice ~97–100.
 - **WCAG AA.** The brand crimson fails as text (2.2:1), which is why every
@@ -180,24 +182,27 @@ These are all recorded with their reasons in
 
 ```
 src/
-  content.config.ts      Zod schemas: the contract .pages.yml has to satisfy
-  content/<collection>/  One file per player, event, preorder, page…
-  data/site.yml          Site settings: nav, socials, mailing list, embeds, form URLs
-  lib/                   Build-time logic, plus the data shared by /design and Storybook
-    events.ts format.ts settings.ts images.ts pblidb.ts
-    palette.ts icons.ts textures.ts clouds.ts
+  live.config.ts         EmDash live collection loader (_emdash)
+  middleware.ts          Strict CSP + browser security headers on SSR routes
+  plugins/
+    require-media-alt.ts Blocks publishing entries with missing image alt text
+  data/site.yml          Static fallback defaults merged with EmDash settings
+  lib/                   Server/query logic, plus data shared by /design and Storybook
+    cms.ts events.ts posts.ts video.ts format.ts settings.ts images.ts pblidb.ts
+    palette.ts icons.ts textures.ts clouds.ts components.ts
   components/
     brand/               Icon, Wordmark, MascotMark, RuyiCloud, TerracedDivider, Lantern, Badge
     ui/ form/ marketing/ Pill, carousel · FormField/Radio/Checkbox · FeatureRow/PricingCard/ProductGrid
     design/              DocSection, Specimen: chrome for /design only
-    *.astro              The component library (PRD §7)
+    MediaImage.astro     Unified image component for EmDash Media + local Astro assets
+    *.astro              The component library (PRD §7) + BlockRenderer.astro
     *.tsx                React islands (+ *.stories.tsx next to each)
-  pages/                 One file per route (redirect stubs are .ts)
+  pages/                 SSR routes + preview routes (/preview/[slug], /preview/blog/[slug])
   styles/global.css      @theme tokens, .numeral, .eyebrow, .field-*, .bg-* textures, shadcn bridge
-src/stories/foundations/ Storybook: Colors, Typography, Icons, Textures
-scripts/                 make-og-default, prep-brand-assets, make-pattern-tiles
-public/_headers          Strict CSP + security headers (Cloudflare only: inert on GitHub Pages)
-.pages.yml               Pages CMS config
+seed/seed.json           Full EmDash schema (12 collections, 15 blocks) + seeded content
+scripts/                 build-emdash-seed, components-doc, make-og-default, make-pattern-tiles
+wrangler.jsonc           Cloudflare Workers + D1 (DB) + R2 (MEDIA) + KV (CACHE, SESSION)
+public/_headers          Static asset headers & immutable /_astro/* + /fonts/* caching
 docs/design/             Committed, downsized reference plates (see §6)
 ```
 

@@ -11,9 +11,9 @@
  * Only events with a location get a SportsEvent node: Google requires one,
  * and a node without it is a Search Console error, not a partial result.
  */
-import { getEntry } from 'astro:content';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PageHeader from '@/components/PageHeader.astro';
+import { getPageCopy } from '@/lib/cms';
 import { resolveHeroImages } from '@/lib/images';
 import Section from '@/components/Section.astro';
 import EventCard from '@/components/EventCard.astro';
@@ -29,11 +29,11 @@ import Icon from '@/components/brand/Icon.astro';
 import { fullTitle, getEvents, seasonOf } from '@/lib/events';
 import { isoDate } from '@/lib/format';
 import { LEAGUES } from '@/lib/leagues';
-import { site } from '@/lib/settings';
+import { getSite } from '@/lib/settings';
 import { recapsByEvent } from '@/lib/posts';
 
-const page = await getEntry('pages', 'events');
-if (!page) throw new Error('Missing content file: src/content/pages/events.md');
+const [site, page] = await Promise.all([getSite(), getPageCopy('events')]);
+if (!page) throw new Error('Missing EmDash page entry: events');
 const heroImages = await resolveHeroImages(page.data.heroImages);
 
 const { all, upcoming, past, next } = await getEvents();

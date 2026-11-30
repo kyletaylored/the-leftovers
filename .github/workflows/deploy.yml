@@ -1,107 +1,55 @@
-# Build and deploy to GitHub Pages.
+# Build and deploy The Leftovers to Cloudflare Workers (`theleftoverspb.com`).
 #
-# GitHub Pages is the PRD's documented fallback host (§4.1). It's free and it
-# serves this site fine, with two caveats worth knowing:
-#
-#   1. `public/_headers` and `public/_redirects` are Cloudflare Pages features
-#      and do NOTHING here. That means the strict Content Security Policy and
-#      the security headers are not active on GitHub Pages. They ship in the
-#      repo ready for the move to Cloudflare Pages, which is the reason §4.1
-#      recommends it.
-#   2. There are no per-PR preview deployments. Pull requests are checked by
-#      ci.yml (build only); this workflow never runs on a PR, so a PR shows
-#      no Deploy check at all.
-#
-# Every push to main — including a content save from Pages CMS, which commits
-# straight to main — rebuilds and deploys. That's the §11 editorial workflow:
-# a save is a commit is a deploy, with no manual step.
+# Editorial content changes happen live in EmDash Admin Studio (`/_emdash/admin`
+# backed by Cloudflare D1 + R2) without rebuilding or redeploying the Worker.
+# Code, component, and design-system pushes to `main` build the Worker + static
+# assets and deploy via Wrangler using `CLOUDFLARE_API_TOKEN` in repository
+# secrets.
 
-name: Deploy to GitHub Pages
+name: Deploy to Cloudflare Workers
 
 on:
   push:
     branches: [main]
-  # Lets you re-deploy the current main without pushing an empty commit.
   workflow_dispatch:
 
-# Read the repo; mint an id-token for the Pages deployment.
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
-# Never let two deploys race. `cancel-in-progress: false` matters here: a
-# content editor can easily save twice in a minute, and cancelling the
-# in-flight deploy would leave the site mid-publish. Don't cancel a running
-# Deploy by hand either: Pages marks that deployment `error` and the next one
-# can sit "in progress" on GitHub's side (Nov 2026). Let it time out instead.
 concurrency:
-  group: pages
+  group: cloudflare-workers-deploy
   cancel-in-progress: false
 
 jobs:
-  build:
-    name: Build
-    # Pinned rather than `ubuntu-latest`, so a runner-image rollover can't
-    # change the build under us. Keep in sync with ci.yml.
+  deploy:
+    name: Build & Deploy
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # Job-level so the deploy step's `if` can see it (a step's own `env` isn't
+    # visible to that step's `if`).
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v7
         with:
-          # Must be the nvm alias form. setup-node accepts `lts/*`, `lts/jod`
-          # and `lts/-n`; a bare `lts` is not a documented alias and fails to
-          # resolve, which takes the whole deploy with it.
           node-version: lts/*
           cache: npm
 
-      # `npm ci` respects the lockfile exactly, so a deploy can't pick up a
-      # different dependency version than the one that was tested.
       - name: Install dependencies
         run: npm ci
 
-      # `npm run build` is `astro check && astro build`: a type error or a
-      # content file that doesn't match its schema fails here rather than
-      # deploying a broken page. A failed build leaves the live site alone.
-      - name: Build
-        run: npm run build
+      - name: Build Cloudflare Worker & assets
+        run: npm run build:cloudflare
+        env:
+          DEPLOY_TARGET: cloudflare
 
-      # Jekyll is applied to GitHub Pages output by default and skips paths
-      # beginning with an underscore — which would silently drop Astro's
-      # entire `_astro/` directory (all CSS, JS and fonts). `public/.nojekyll`
-      # is committed; this is belt-and-braces in case it's ever removed.
-      - name: Disable Jekyll processing
-        run: touch dist/.nojekyll
-
-      # The custom domain must be present in the published output or GitHub
-      # unsets it on each deploy. `public/CNAME` is committed, so this only
-      # verifies it survived the build rather than writing it.
-      - name: Verify CNAME
-        run: |
-          test -f dist/CNAME || { echo "::error::dist/CNAME missing — public/CNAME should be copied by the build"; exit 1; }
-          echo "CNAME: $(cat dist/CNAME)"
-
-      - uses: actions/configure-pages@v6
-
-      - uses: actions/upload-pages-artifact@v5
+      - name: Deploy to Cloudflare Workers
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        uses: cloudflare/wrangler-action@v3
         with:
-          path: dist
-
-  deploy:
-    name: Deploy
-    # Belt-and-braces: a workflow_dispatch from another branch builds but
-    # never publishes.
-    if: github.ref == 'refs/heads/main'
-    needs: build
-    runs-on: ubuntu-24.04
-    # deploy-pages gives up after its own 10-minute timeout; this stops a
-    # wedged job from holding the `pages` queue any longer than that.
-    timeout-minutes: 15
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: f501408654d6b217db364a1ae8e29da1
+          command: deploy

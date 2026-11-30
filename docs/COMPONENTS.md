@@ -289,4 +289,4 @@ Options: `a|b` lists values, default first. Paths are relative to `src/component
 
 ### Internal (never import directly on a page)
 
-`Slideshow.tsx`: The carousel island behind GallerySlideshow. · `Lightbox.tsx`: Full-screen viewer with magnifier, opened from Slideshow indicators="grid". · `ui/carousel.tsx`: shadcn/Embla primitive behind Slideshow. · `VideoPlayerIsland.tsx`: The themed controls and caption overlay behind VideoPlayer. · `Calendar.tsx`: The month-grid island behind EventsCalendar. · `CountdownIsland.tsx`: The ticking island behind Countdown.
+`Slideshow.tsx`: The carousel island behind GallerySlideshow. · `Lightbox.tsx`: Full-screen viewer with magnifier, opened from Slideshow indicators="grid". · `ui/carousel.tsx`: shadcn/Embla primitive behind Slideshow. · `VideoPlayerIsland.tsx`: The themed controls and caption overlay behind VideoPlayer. · `Calendar.tsx`: The month-grid island behind EventsCalendar. · `CountdownIsland.tsx`: The ticking island behind Countdown. · `MediaImage.astro`: Renders either an EmDash Media Library object or a static Astro ImageMetadata asset.

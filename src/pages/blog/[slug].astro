@@ -1,21 +1,24 @@
 ---
 /**
- * /blog/<slug>: one published post. Drafts never build here; they build at
- * /preview/blog/<slug> instead (src/pages/preview/blog/[slug].astro).
+ * /blog/<slug>: published blog post (or EmDash signed draft preview).
  */
-import type { GetStaticPaths } from 'astro';
-import { render } from 'astro:content';
+import { decodeSlug } from 'emdash';
 import PostLayout from '@/layouts/PostLayout.astro';
-import { getPosts, summarize } from '@/lib/posts';
+import { getPostBySlug, summarize } from '@/lib/posts';
 
-export const getStaticPaths = (async () =>
-  (await getPosts()).map((post) => ({ params: { slug: post.id }, props: { post } }))) satisfies GetStaticPaths;
+const slug = decodeSlug(Astro.params.slug);
+if (!slug) {
+  Astro.response.status = 404;
+  return Astro.rewrite('/404');
+}
 
-const { post } = Astro.props;
-const { Content } = await render(post);
+const { post, isPreview } = await getPostBySlug(slug);
+if (!post) {
+  Astro.response.status = 404;
+  return Astro.rewrite('/404');
+}
+
 const summary = await summarize(post);
 ---
 
-<PostLayout post={post} summary={summary}>
-  <Content />
-</PostLayout>
+<PostLayout post={post} summary={summary} preview={isPreview} />

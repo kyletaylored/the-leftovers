@@ -19,9 +19,11 @@
  * Third-party scripts are loaded lazily and only when configured, so an
  * unconfigured widget can never cost the page a Core Web Vital (§10.2).
  */
-import { site } from '@/lib/settings';
+import { getSite } from '@/lib/settings';
 import Button from './Button.astro';
 import MascotCallout from './MascotCallout.astro';
+
+const site = await getSite();
 
 interface Props {
   network: 'instagram' | 'discord' | 'facebook';

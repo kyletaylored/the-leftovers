@@ -1,8 +1,7 @@
 ---
-import { getCollection, getEntry, render } from 'astro:content';
+import { PortableText } from 'emdash/ui';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PageHeader from '@/components/PageHeader.astro';
-import { resolveHeroImages } from '@/lib/images';
 import Section from '@/components/Section.astro';
 import ProductCard from '@/components/ProductCard.astro';
 import ProductGrid from '@/components/marketing/ProductGrid.astro';
@@ -11,37 +10,31 @@ import MascotCallout from '@/components/MascotCallout.astro';
 import Button from '@/components/Button.astro';
 import Countdown from '@/components/Countdown.astro';
 import Prose from '@/components/Prose.astro';
-import { site } from '@/lib/settings';
+import { getPageCopy, getPreorders, getProducts } from '@/lib/cms';
+import { resolveHeroImages } from '@/lib/images';
+import { getSite } from '@/lib/settings';
 import { money, fullDate } from '@/lib/format';
 
-const page = await getEntry('pages', 'shop');
-if (!page) throw new Error('Missing content file: src/content/pages/shop.md');
+const [site, page, products, allPreorders] = await Promise.all([
+  getSite(),
+  getPageCopy('shop'),
+  getProducts(),
+  getPreorders(),
+]);
+if (!page) throw new Error('Missing EmDash page entry: shop');
 const heroImages = await resolveHeroImages(page.data.heroImages);
-const { Content } = await render(page);
 
-const products = (await getCollection('products')).sort((a, b) => a.data.order - b.data.order);
-
-/**
- * Live drops come first: they have a deadline, so they're the only thing on
- * this page that expires. Closed/draft campaigns are filtered out.
- */
-const drops = (await getCollection('preorders', ({ data }) => data.status === 'open')).filter(
-  (drop) => drop.data.closesAt.getTime() + 24 * 60 * 60 * 1000 > Date.now()
+const drops = allPreorders.filter(
+  (drop) => drop.data.status === 'open' && drop.data.closesAt.getTime() + 24 * 60 * 60 * 1000 > Date.now()
 );
 const preorders = products.filter((p) => p.data.status === 'pre-order');
 const evergreen = products.filter((p) => p.data.status !== 'pre-order');
 const closingSoon = preorders.find((p) => p.data.preorderCloses);
 
-/**
- * Product rich results (§10.3). Emitted even though checkout happens off-site
- * on Bonfire — the offer is real, the URL just points somewhere else.
- */
 const schema = products.map((product) => ({
   '@type': 'Product',
   name: product.data.name,
   ...(product.data.blurb ? { description: product.data.blurb } : {}),
-  // A Brand object, not an @id to the SportsTeam node: Google's merchant
-  // check flags the reference as the wrong type for `brand`.
   brand: { '@type': 'Brand', name: site.title },
   offers: {
     '@type': 'Offer',
@@ -84,7 +77,6 @@ const howPreordersWork = [
 >
   <PageHeader eyebrow={page.data.eyebrow} title={page.data.title} intro={page.data.intro} images={heroImages} />
 
-  <!-- On-site jersey drops, which take orders through our own form -->
   {
     drops.length > 0 && (
       <Section tone="base" title="Open Drops" kicker="Taking orders now">
@@ -179,7 +171,7 @@ const howPreordersWork = [
     <ThreeColumn items={howPreordersWork} />
 
     <Prose class="mt-10">
-      <Content />
+      <PortableText value={page.data.content} />
     </Prose>
 
     {

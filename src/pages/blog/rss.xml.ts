@@ -1,18 +1,12 @@
 import type { APIRoute } from 'astro';
 import { categoryById, getPosts, postHref } from '@/lib/posts';
-import { site } from '@/lib/settings';
+import { getSite } from '@/lib/settings';
 
-/**
- * /blog/rss.xml: an RSS 2.0 feed of the newest published posts, for feed
- * readers and anyone who'd rather not follow on social. Hand-written rather
- * than @astrojs/rss: it's thirty lines and one fewer dependency. Titles and
- * summaries only (no full bodies), so the feed never needs its own
- * Markdown-to-HTML pass. Posts marked "Hide from search engines" stay out.
- */
 const escape = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export const GET: APIRoute = async ({ site: origin }) => {
+  const site = await getSite();
   const url = (path: string) => new URL(path, origin).href;
   const posts = (await getPosts()).filter((p) => !p.data.seo.noindex).slice(0, 30);
 

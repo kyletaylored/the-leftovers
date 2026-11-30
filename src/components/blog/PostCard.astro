@@ -14,7 +14,7 @@
  * gets the topo texture and a dim mascot, never an empty box or a stock
  * photo.
  */
-import { Image } from 'astro:assets';
+import MediaImage from '@/components/MediaImage.astro';
 import Pill from '@/components/ui/Pill.astro';
 import MascotMark from '@/components/brand/MascotMark.astro';
 import BrandRule from '@/components/brand/BrandRule.astro';
@@ -47,7 +47,7 @@ const sizes = feature ? '(min-width: 1024px) 720px, 92vw' : '(min-width: 1024px)
   <div class:list={['relative overflow-hidden bg-ink-900', feature ? 'aspect-[16/9] lg:aspect-auto lg:min-h-80' : 'aspect-[16/9]']}>
     {
       post.cover ? (
-        <Image
+        <MediaImage
           src={post.cover}
           alt={post.coverAlt}
           widths={feature ? [640, 960, 1440] : [400, 640, 960]}

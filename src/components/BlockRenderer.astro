@@ -1,25 +1,12 @@
 ---
 /**
- * BlockRenderer — turns a `landing` entry into a page (the page builder).
+ * BlockRenderer — turns an EmDash `landing` entry into a page.
  *
- * Why it exists: landing pages used to be hand-written .astro files. Now the
- * team composes them in Pages CMS from the blocks in `landing`
- * (src/content.config.ts, .pages.yml) and this maps each block's `type` onto
- * the existing component. It adds no styling of its own beyond the wrappers
- * those components already use on the homepage, so a block page and a
- * hand-built page look the same. A new block needs a schema entry, a
- * .pages.yml entry and a case here.
- *
- * `hero` is optional only so /design can show blocks on their own: a real page
- * always passes it, and it's what owns the page's one h1. Section headings
- * are h2, and anything inside a titled Section steps down to h3.
- *
- * Missing assets never break a page: an unresolved image falls back to
- * ImagePlaceholder, same as everywhere else. The gallery block is the only
- * island here, and the fixed hero keeps it below the fold. No-JS behaviour is
- * whatever each component already does.
+ * Maps each stored block `_type` (from `seed/seed.json` `blockTypes`) onto the
+ * existing Astro design-system component. Missing media never breaks a page:
+ * unresolved images fall back to `ImagePlaceholder`.
  */
-import { getCollection, render, type CollectionEntry } from 'astro:content';
+import { PortableText } from 'emdash/ui';
 import Hero from '@/components/Hero.astro';
 import Section from '@/components/Section.astro';
 import TwoColumn from '@/components/TwoColumn.astro';
@@ -33,52 +20,50 @@ import FaqAccordion from '@/components/FaqAccordion.astro';
 import Callout from '@/components/Callout.astro';
 import ProfileCard from '@/components/ProfileCard.astro';
 import LogoStrip from '@/components/LogoStrip.astro';
+import Prose from '@/components/Prose.astro';
 import ImagePlaceholder from '@/components/ImagePlaceholder.astro';
 import Button from '@/components/Button.astro';
 import BrandRule from '@/components/brand/BrandRule.astro';
 import LatestPosts from '@/components/blog/LatestPosts.astro';
-import { site } from '@/lib/settings';
+import { getFaqs, getGalleries, getTeamMembers, type LandingEntry } from '@/lib/cms';
+import { getSite } from '@/lib/settings';
 import { resolveImage } from '@/lib/images';
 import { memberLinks } from '@/lib/team';
 
-type Landing = CollectionEntry<'landing'>['data'];
-
 interface Props {
-  hero?: Landing['hero'];
-  sections: Landing['sections'];
+  hero?: LandingEntry['data']['hero'];
+  sections: Array<Record<string, any>>;
 }
 
-const { hero, sections } = Astro.props;
-
+const { hero, sections = [] } = Astro.props;
+const site = await getSite();
 const heroImage = await resolveImage(hero?.image ?? undefined);
+const extraHeroActions = Astro.slots.has('hero-actions')
+  ? (await Astro.slots.render('hero-actions')).trim()
+  : '';
 
-// Resolve each block's image up front, in order, so the markup stays a plain
-// switch. Blocks without an image just get `asset: undefined`.
+const getType = (b: Record<string, any>) => String(b._type ?? b.type ?? '');
+
 const blocks = await Promise.all(
   sections.map(async (block) => ({
+    type: getType(block),
     block,
-    asset: 'image' in block ? await resolveImage(block.image ?? undefined) : undefined,
+    asset: block.image ? await resolveImage(block.image) : undefined,
   }))
 );
 
-const used = new Set(sections.map((block) => block.type));
-const galleries = used.has('gallery') ? await getCollection('galleries') : [];
+const used = new Set(blocks.map((b) => b.type));
+const galleries = used.has('gallery') ? await getGalleries() : [];
 const members = used.has('team')
   ? await Promise.all(
-      (await getCollection('team', ({ data }) => !data.hidden))
-        .sort((a, b) => a.data.order - b.data.order)
-        .map(async (entry) => ({
-          data: entry.data,
-          photo: await resolveImage(entry.data.photo),
-          Bio: (await render(entry)).Content,
-        }))
+      (await getTeamMembers(false)).map(async (entry) => ({
+        data: entry.data,
+        photo: await resolveImage(entry.data.photo),
+      }))
     )
   : [];
-
 const faqItems = used.has('faq')
-  ? (await getCollection('faqs'))
-      .sort((a, b) => a.data.order - b.data.order)
-      .map((faq) => ({ question: faq.data.question, answer: faq.data.answer }))
+  ? (await getFaqs()).map((faq) => ({ id: faq.id, question: faq.question, answer: faq.answer }))
   : [];
 const leagues = used.has('announcement')
   ? await Promise.all(
@@ -90,13 +75,22 @@ const leagues = used.has('announcement')
     )
   : [];
 
-/** The CMS stores a reference as a filename, the collection's id has no extension. */
-const galleryById = (value: string) => {
-  const id = value.split('/').pop()?.replace(/\.ya?ml$/, '');
-  return galleries.filter((gallery) => gallery.id === id);
+const galleryBySlug = (value?: string) => {
+  const slug = (value ?? '').split('/').pop()?.replace(/\.ya?ml$/i, '') ?? '';
+  return galleries.filter((g) => g.id === slug);
 };
 
 const paragraphs = (text?: string) => (text ?? '').split(/\n\s*\n/).filter(Boolean);
+const ctasOf = (block: Record<string, any>) =>
+  Array.isArray(block.ctas)
+    ? block.ctas.map((c: any) => ({
+        label: String(c.label ?? ''),
+        href: String(c.href ?? '/'),
+        variant: (c.variant === 'outline' || c.variant === 'gold' || c.variant === 'ghost'
+          ? c.variant
+          : 'primary') as 'primary' | 'outline' | 'gold' | 'ghost',
+      }))
+    : [];
 ---
 
 {
@@ -114,32 +108,34 @@ const paragraphs = (text?: string) => (text ?? '').split(/\n\s*\n/).filter(Boole
           {cta.label}
         </Button>
       ))}
+      {extraHeroActions && <Fragment slot="actions" set:html={extraHeroActions} />}
     </Hero>
   )
 }
 
 {
-  blocks.map(({ block, asset }) => {
-    switch (block.type) {
+  blocks.map(({ type, block, asset }) => {
+    switch (type) {
+      case 'impact_band':
       case 'impactBand':
         return asset ? (
           <ImpactBand
             image={asset}
-            imageAlt={block.imageAlt}
+            imageAlt={block.imageAlt ?? block.image?.alt ?? block.title}
             eyebrow={block.eyebrow}
             title={block.title}
             body={block.body}
-            stats={block.stats}
+            stats={Array.isArray(block.stats) ? block.stats : []}
             ghost={block.ghost}
-            align={block.align}
-            tone={block.tone}
-            treatment={block.treatment}
-            wash={block.wash}
-            backdrop={block.backdrop}
-            shift={block.shift ?? undefined}
+            align={block.align ?? 'left'}
+            tone={block.tone ?? 'ink'}
+            treatment={block.treatment ?? 'fade'}
+            wash={block.wash ?? 'fade'}
+            backdrop={block.backdrop ?? 'auto'}
+            shift={typeof block.shift === 'number' ? block.shift : undefined}
             focus={block.focus}
           >
-            {block.ctas.map((cta) => (
+            {ctasOf(block).map((cta) => (
               <Button slot="actions" href={cta.href} variant={cta.variant} size="lg">
                 {cta.label}
               </Button>
@@ -147,18 +143,21 @@ const paragraphs = (text?: string) => (text ?? '').split(/\n\s*\n/).filter(Boole
           </ImpactBand>
         ) : (
           <Section tone="base">
-            <ImagePlaceholder label={block.imageAlt} ratio="16/7" />
+            <ImagePlaceholder label={block.imageAlt ?? block.title ?? 'Photo'} ratio="16/7" />
           </Section>
         );
 
-      case 'statement':
+      case 'statement': {
+        const lines = Array.isArray(block.lines)
+          ? block.lines.map((l: any) => (typeof l === 'string' ? l : String(l.line ?? ''))).filter(Boolean)
+          : [];
         return (
           <section class="bg-ink">
             <div class="mx-auto max-w-5xl px-4 pb-10 pt-16 text-center sm:px-6 lg:pt-24">
               {block.framed && <BrandRule spacing="none" class="mb-8 lg:mb-10" />}
               {block.eyebrow && <p class="eyebrow mb-4">{block.eyebrow}</p>}
               <h2 class="mx-auto max-w-3xl text-2xl leading-tight text-bone sm:text-4xl lg:text-5xl">
-                {block.lines.map((line) => (
+                {lines.map((line) => (
                   <span class="block">{line}</span>
                 ))}
               </h2>
@@ -166,37 +165,44 @@ const paragraphs = (text?: string) => (text ?? '').split(/\n\s*\n/).filter(Boole
             </div>
           </section>
         );
+      }
 
       case 'gallery':
         return (
           <section class="bg-ink">
-            <GallerySlideshow galleries={galleryById(block.gallery)} layout={block.layout} autoplayMs={6000} />
+            <GallerySlideshow
+              galleries={galleryBySlug(block.gallery_slug ?? block.gallery)}
+              layout={block.layout ?? 'showcase'}
+              autoplayMs={6000}
+            />
           </section>
         );
 
-      case 'twoColumn':
+      case 'two_column':
+      case 'twoColumn': {
+        const steps = Array.isArray(block.steps) ? block.steps : [];
         return (
-          <Section tone={block.tone}>
+          <Section tone={block.tone ?? 'base'}>
             <TwoColumn
               eyebrow={block.eyebrow}
               title={block.title}
               image={asset}
-              imageAlt={block.imageAlt}
-              imageSide={block.imageSide}
+              imageAlt={block.imageAlt ?? block.image?.alt ?? block.title}
+              imageSide={block.image_side ?? block.imageSide ?? 'right'}
             >
               {paragraphs(block.body).map((text) => (
                 <p>{text}</p>
               ))}
-              {block.steps.length > 0 && (
+              {steps.length > 0 && (
                 <ol class="space-y-3">
-                  {block.steps.map((step) => (
+                  {steps.map((step: any) => (
                     <li>
                       <strong class="text-bone">{step.lead}</strong> {step.text}
                     </li>
                   ))}
                 </ol>
               )}
-              {block.ctas.map((cta) => (
+              {ctasOf(block).map((cta) => (
                 <Button slot="actions" href={cta.href} variant={cta.variant}>
                   {cta.label}
                 </Button>
@@ -204,10 +210,13 @@ const paragraphs = (text?: string) => (text ?? '').split(/\n\s*\n/).filter(Boole
             </TwoColumn>
           </Section>
         );
+      }
 
-      case 'announcement':
+      case 'announcement': {
+        const ctas = ctasOf(block);
+        const showLeagues = Boolean(block.show_leagues ?? block.showLeagues);
         return (
-          <Section tone={block.tone} eyebrow={block.eyebrow} title={block.title}>
+          <Section tone={block.tone ?? 'base'} eyebrow={block.eyebrow} title={block.section_title ?? block.title}>
             <div class="rounded-sm border border-ink-600 bg-ink-800 px-6 py-10 text-center sm:px-10 sm:py-14">
               <h3 class="text-3xl text-bone sm:text-5xl">{block.heading}</h3>
               {block.body && (
@@ -215,37 +224,44 @@ const paragraphs = (text?: string) => (text ?? '').split(/\n\s*\n/).filter(Boole
                   {block.body}
                 </p>
               )}
-              {block.ctas.length > 0 && (
+              {ctas.length > 0 && (
                 <div class="mt-6 flex flex-wrap justify-center gap-3">
-                  {block.ctas.map((cta) => (
+                  {ctas.map((cta) => (
                     <Button href={cta.href} variant={cta.variant} size="sm">
                       {cta.label}
                     </Button>
                   ))}
                 </div>
               )}
-              {block.showLeagues && (
+              {showLeagues && (
                 <>
                   <BrandRule ornament="cloud" spacing="none" class="mt-10" />
-                  <LogoStrip items={leagues} label={block.leaguesLabel} class="mt-10" />
+                  <LogoStrip items={leagues} label={block.leagues_label ?? block.leaguesLabel} class="mt-10" />
                 </>
               )}
             </div>
           </Section>
         );
+      }
 
+      case 'three_column':
       case 'threeColumn':
         return (
-          <Section tone={block.tone} eyebrow={block.eyebrow} title={block.title}>
+          <Section tone={block.tone ?? 'base'} eyebrow={block.eyebrow} title={block.title}>
             <ThreeColumn
-              items={block.items.map((item) => ({ ...item, icon: item.icon ?? undefined }))}
-              layout={block.layout}
-              iconStyle={block.iconStyle}
+              items={(Array.isArray(block.items) ? block.items : []).map((item: any) => ({
+                title: String(item.title ?? ''),
+                body: String(item.body ?? ''),
+                icon: item.icon ?? undefined,
+              }))}
+              layout={block.layout ?? 'card'}
+              iconStyle={block.icon_style ?? block.iconStyle ?? 'tile'}
               as={block.title ? 'h3' : 'h2'}
             />
           </Section>
         );
 
+      case 'feature_row':
       case 'featureRow':
         return (
           <Section tone="base">
@@ -254,31 +270,38 @@ const paragraphs = (text?: string) => (text ?? '').split(/\n\s*\n/).filter(Boole
               title={block.title}
               body={block.body}
               image={asset}
-              imageAlt={block.imageAlt}
-              reverse={block.reverse}
-              frame={block.frame}
-              frameLabel={block.frameLabel}
-              ctaLabel={block.ctaLabel}
-              ctaHref={block.ctaHref}
+              imageAlt={block.imageAlt ?? block.image?.alt ?? block.title}
+              reverse={Boolean(block.reverse)}
+              frame={block.frame ?? 'none'}
+              frameLabel={block.frame_label ?? block.frameLabel}
+              ctaLabel={block.cta_label ?? block.ctaLabel}
+              ctaHref={block.cta_href ?? block.ctaHref}
             />
           </Section>
         );
 
       case 'prose':
         return (
-          <Section tone={block.tone} eyebrow={block.eyebrow} title={block.title}>
-            <div class="max-w-3xl space-y-4 text-base leading-relaxed text-bone-muted sm:text-lg">
-              {paragraphs(block.body).map((text) => (
-                <p>{text}</p>
-              ))}
-            </div>
+          <Section tone={block.tone ?? 'base'} eyebrow={block.eyebrow} title={block.title}>
+            {Array.isArray(block.body) ? (
+              <Prose class="max-w-3xl">
+                <PortableText value={block.body} />
+              </Prose>
+            ) : (
+              <div class="max-w-3xl space-y-4 text-base leading-relaxed text-bone-muted sm:text-lg">
+                {paragraphs(block.body).map((text) => (
+                  <p>{text}</p>
+                ))}
+              </div>
+            )}
           </Section>
         );
 
+      case 'cta_strip':
       case 'ctaStrip':
         return (
-          <CtaStrip tone={block.tone} eyebrow={block.eyebrow} title={block.title} body={block.body}>
-            {block.ctas.map((cta) => (
+          <CtaStrip tone={block.tone ?? 'crimson'} eyebrow={block.eyebrow} title={block.title} body={block.body}>
+            {ctasOf(block).map((cta) => (
               <Button slot="actions" href={cta.href} variant={cta.variant} size="lg">
                 {cta.label}
               </Button>
@@ -289,22 +312,22 @@ const paragraphs = (text?: string) => (text ?? '').split(/\n\s*\n/).filter(Boole
       case 'divider':
         return (
           <div class="mx-auto max-w-5xl px-4 sm:px-6">
-            <BrandRule ornament={block.ornament} spacing={block.spacing} />
+            <BrandRule ornament={block.ornament ?? 'peaks'} spacing={block.spacing ?? 'md'} />
           </div>
         );
 
       case 'newsletter':
         return (
-          <Section tone={block.tone}>
+          <Section tone={block.tone ?? 'base'}>
             <NewsletterBlock eyebrow={block.eyebrow} title={block.title} body={block.body} />
           </Section>
         );
 
       case 'team':
         return (
-          <Section tone={block.tone} eyebrow={block.eyebrow} title={block.title}>
+          <Section tone={block.tone ?? 'base'} eyebrow={block.eyebrow} title={block.title}>
             <div class="grid gap-6">
-              {members.map(({ data, photo, Bio }, index) => (
+              {members.map(({ data, photo }, index) => (
                 <ProfileCard
                   layout="row"
                   reverse={index % 2 === 1}
@@ -315,7 +338,7 @@ const paragraphs = (text?: string) => (text ?? '').split(/\n\s*\n/).filter(Boole
                   links={memberLinks(data)}
                   as={block.title ? 'h3' : 'h2'}
                 >
-                  <Bio />
+                  <PortableText value={data.bio} />
                 </ProfileCard>
               ))}
             </div>
@@ -327,20 +350,27 @@ const paragraphs = (text?: string) => (text ?? '').split(/\n\s*\n/).filter(Boole
           <ImpactBand
             compact
             image={asset}
-            imageAlt={block.imageAlt ?? ''}
-            align={block.align}
-            shift={block.shift ?? undefined}
+            imageAlt={block.imageAlt ?? block.image?.alt ?? block.cite ?? ''}
+            align={block.align ?? 'left'}
+            shift={typeof block.shift === 'number' ? block.shift : undefined}
             focus={block.focus}
             eyebrow={block.eyebrow}
             title={block.title}
           >
-            <Callout feature align="inherit" class="relative" cite={block.cite} source={block.source} href={block.sourceUrl}>
+            <Callout
+              feature
+              align="inherit"
+              class="relative"
+              cite={block.cite}
+              source={block.source}
+              href={block.source_url ?? block.sourceUrl}
+            >
               {block.quote}
             </Callout>
           </ImpactBand>
         ) : (
-          <Section tone={block.tone} eyebrow={block.eyebrow} title={block.title}>
-            <Callout feature cite={block.cite} source={block.source} href={block.sourceUrl}>
+          <Section tone={block.tone ?? 'base'} eyebrow={block.eyebrow} title={block.title}>
+            <Callout feature cite={block.cite} source={block.source} href={block.source_url ?? block.sourceUrl}>
               {block.quote}
             </Callout>
           </Section>
@@ -348,19 +378,19 @@ const paragraphs = (text?: string) => (text ?? '').split(/\n\s*\n/).filter(Boole
 
       case 'faq':
         return (
-          <Section tone={block.tone} eyebrow={block.eyebrow} title={block.title}>
+          <Section tone={block.tone ?? 'base'} eyebrow={block.eyebrow} title={block.title}>
             <FaqAccordion items={faqItems} class="max-w-3xl" />
           </Section>
         );
+
       case 'posts':
-        // Renders nothing until a post is published.
         return (
           <LatestPosts
-            tone={block.tone}
+            tone={block.tone ?? 'base'}
             eyebrow={block.eyebrow}
             title={block.title}
-            count={block.count}
-            layout={block.layout}
+            count={typeof block.count === 'number' ? block.count : 3}
+            layout={block.layout ?? 'cards'}
           />
         );
     }

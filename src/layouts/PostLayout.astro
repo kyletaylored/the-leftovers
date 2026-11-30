@@ -1,23 +1,11 @@
 ---
 /**
  * PostLayout — the page for one blog post, published (/blog/<slug>) or a
- * draft preview (/preview/blog/<slug>). The post body arrives in the slot.
- *
- * Order: PageHeader (owns the h1; the category is the eyebrow, the summary
- * the standfirst) → byline, a quiet "Updated" line, cover → Prose body →
- * category and tag links (to their /blog archives), recap link, back to the
- * blog → "More from the team" (LatestPosts, the current post left out).
- *
- * Site search files the post under "Blog posts" with category, tag and year
- * filters and a date to sort by. "More from the team" is data-pagefind-ignore
- * so other posts' titles don't make this one match.
- *
- * SEO: BlogPosting + BreadcrumbList JSON-LD, og:type article with
- * article:published_time / modified_time / tag, and the cover cropped to a
- * 1200×630 share card when the post has no social image of its own. A
- * preview is always noindex and carries a visible "Draft" banner.
+ * draft preview (/preview/blog/<slug> or EmDash signed preview).
  */
-import { Image, getImage } from 'astro:assets';
+import { getImage } from 'astro:assets';
+import { getTaxonomyTerms, getWidgetArea } from 'emdash';
+import { PortableText } from 'emdash/ui';
 import BaseLayout from './BaseLayout.astro';
 import PageHeader from '@/components/PageHeader.astro';
 import Section from '@/components/Section.astro';
@@ -26,42 +14,43 @@ import Button from '@/components/Button.astro';
 import Pill from '@/components/ui/Pill.astro';
 import PostMeta from '@/components/blog/PostMeta.astro';
 import LatestPosts from '@/components/blog/LatestPosts.astro';
-import { resolveImage } from '@/lib/images';
+import MediaImage from '@/components/MediaImage.astro';
+import { isEmDashMedia, mediaUrl, resolveImage } from '@/lib/images';
 import { dateRange, isoDate, isoDateTime } from '@/lib/format';
 import { fullTitle } from '@/lib/events';
 import { categoryHref, eventOf, postHref, tagHref, type PostEntry, type PostSummary } from '@/lib/posts';
-import { BLOG_TYPE } from '@/lib/search';
-import { site } from '@/lib/settings';
+import { getSite } from '@/lib/settings';
 
 interface Props {
   post: PostEntry;
   summary: PostSummary;
-  /** A draft preview: noindex, a Draft banner, no "More posts". */
   preview?: boolean;
 }
 
+const [site, blogRail, allCategories, allTags] = await Promise.all([
+  getSite(),
+  getWidgetArea('blog-rail').catch(() => null),
+  getTaxonomyTerms('category').catch(() => []),
+  getTaxonomyTerms('tag').catch(() => []),
+]);
 const { post, summary, preview = false } = Astro.props;
-const { title, seo, tags } = post.data;
+const { title, seo, tags, content } = post.data;
 const event = await eventOf(post);
 const canonical = new URL(postHref(post.id), Astro.site).href;
 
-// Share card: the post's own social image, else its cover, cropped to 1200×630.
 const shareAsset = (await resolveImage(seo.ogImage)) ?? summary.cover;
-const share = shareAsset
-  ? await getImage({ src: shareAsset, width: 1200, height: 630, fit: 'cover', format: 'jpg' })
-  : undefined;
-const ogImageAlt = seo.ogImage ? seo.ogImageAlt :summary.cover ? summary.coverAlt : undefined;
+let shareSrc: string | undefined;
+if (shareAsset) {
+  if (isEmDashMedia(shareAsset)) {
+    const raw = mediaUrl(shareAsset);
+    shareSrc = raw ? `/_image?href=${encodeURIComponent(raw)}&w=1200&h=630&f=webp` : undefined;
+  } else {
+    shareSrc = (await getImage({ src: shareAsset, width: 1200, height: 630, fit: 'cover', format: 'jpg' })).src;
+  }
+}
+const ogImageAlt = seo.ogImage ? seo.ogImageAlt : summary.cover ? summary.coverAlt : undefined;
 const { updatedDate, publishDate, category } = summary;
 const updated = updatedDate && updatedDate.getTime() > publishDate.getTime() ? updatedDate : undefined;
-const thumb = summary.cover
-  ? await getImage({ src: summary.cover, width: 320, height: 180, fit: 'cover', format: 'webp' })
-  : undefined;
-const search = {
-  type: BLOG_TYPE,
-  filters: { category: category.label, tag: tags, year: String(publishDate.getUTCFullYear()) },
-  meta: { date: dateRange(publishDate), ...(thumb ? { thumb: thumb.src } : {}) },
-  sort: { date: isoDate(publishDate) },
-};
 
 const teamRef = { '@id': new URL('/#team', Astro.site).href };
 const schema = [
@@ -73,7 +62,7 @@ const schema = [
     mainEntityOfPage: canonical,
     datePublished: isoDateTime(summary.publishDate),
     dateModified: isoDateTime(summary.updatedDate ?? summary.publishDate),
-    ...(share ? { image: new URL(share.src, Astro.site).href } : {}),
+    ...(shareSrc ? { image: new URL(shareSrc, Astro.site).href } : {}),
     author: summary.author ? { '@type': 'Person', name: summary.author.name } : teamRef,
     publisher: teamRef,
     ...(tags.length ? { keywords: tags.join(', ') } : {}),
@@ -93,13 +82,12 @@ const schema = [
   title={seo.title ?? title}
   description={seo.description ?? summary.summary}
   ogType="article"
-  ogImage={share?.src}
+  ogImage={shareSrc}
   ogImageAlt={ogImageAlt}
-  ogImageWidth={share ? 1200 : undefined}
-  ogImageHeight={share ? 630 : undefined}
+  ogImageWidth={shareSrc ? 1200 : undefined}
+  ogImageHeight={shareSrc ? 630 : undefined}
   noindex={preview || seo.noindex}
   schema={schema}
-  search={search}
 >
   <Fragment slot="head">
     <link rel="alternate" type="application/rss+xml" title={`${site.title} blog`} href="/blog/rss.xml" />
@@ -120,7 +108,7 @@ const schema = [
 
   <Section tone="base">
     <article class="mx-auto max-w-3xl">
-      <div data-pagefind-ignore>
+      <div>
         <PostMeta post={summary} showAuthor size="lg" />
         {
           updated && (
@@ -134,7 +122,7 @@ const schema = [
       {
         summary.cover && (
           <figure class="mt-6 overflow-hidden rounded-sm border border-ink-600 bg-ink-900">
-            <Image
+            <MediaImage
               src={summary.cover}
               alt={summary.coverAlt}
               widths={[640, 960, 1440]}
@@ -148,10 +136,10 @@ const schema = [
       }
 
       <Prose class="mt-10">
-        <slot />
+        {Astro.slots.has('default') ? <slot /> : <PortableText value={content} />}
       </Prose>
 
-      <div class="mt-10 flex flex-wrap items-center gap-x-2 gap-y-1" data-pagefind-ignore>
+      <div class="mt-10 flex flex-wrap items-center gap-x-2 gap-y-1">
         <span class="eyebrow mr-1">Filed under</span>
         <ul class="flex flex-wrap items-center gap-x-1" aria-label="Category and tags">
           <li>
@@ -179,12 +167,70 @@ const schema = [
         }
         <Button href="/blog" variant="ghost" size="sm">All posts</Button>
       </div>
+
+      {
+        blogRail && blogRail.widgets.length > 0 && (
+          <aside
+            aria-label="Blog widgets"
+            data-widget-area="blog-rail"
+            class="mt-12 grid gap-5 border-t border-ink-600 pt-10 sm:grid-cols-2"
+          >
+            {blogRail.widgets.map((widget) => {
+              if (widget.type === 'content' && widget.content?.length) {
+                return (
+                  <div class="rounded-sm border border-ink-600 bg-ink-800 p-5 sm:col-span-2">
+                    {widget.title && <h2 class="title-sm mb-2 text-base text-bone">{widget.title}</h2>}
+                    <Prose class="text-sm">
+                      <PortableText value={widget.content} />
+                    </Prose>
+                  </div>
+                );
+              }
+              if (widget.type === 'component' && widget.componentId === 'core:categories' && allCategories.length > 0) {
+                return (
+                  <div class="rounded-sm border border-ink-600 bg-ink-800 p-5">
+                    <h2 class="title-sm mb-3 text-sm tracking-[0.18em] text-bone">{widget.title ?? 'Categories'}</h2>
+                    <ul class="flex flex-wrap gap-2">
+                      {allCategories.map((term) => (
+                        <li>
+                          <a href={categoryHref(term.slug)} class="tap inline-flex items-center">
+                            <Pill tone="gold" size="sm">{term.label}</Pill>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              }
+              if (widget.type === 'component' && widget.componentId === 'core:tags' && allTags.length > 0) {
+                return (
+                  <div class="rounded-sm border border-ink-600 bg-ink-800 p-5">
+                    <h2 class="title-sm mb-3 text-sm tracking-[0.18em] text-bone">{widget.title ?? 'Topics'}</h2>
+                    <ul class="flex flex-wrap gap-1.5">
+                      {allTags.slice(0, 12).map((term) => (
+                        <li>
+                          <a href={tagHref(term.label)} class="tap group inline-flex items-center">
+                            <Pill tone="outline" size="sm" class="transition-colors group-hover:bg-gold group-hover:text-ink">
+                              {term.label}
+                            </Pill>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              }
+              return null;
+            })}
+          </aside>
+        )
+      }
     </article>
   </Section>
 
   {
     !preview && (
-      <div data-pagefind-ignore>
+      <div>
         <LatestPosts tone="alt" title="More from the team" exclude={post.id} />
       </div>
     )

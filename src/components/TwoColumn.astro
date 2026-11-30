@@ -3,13 +3,14 @@
  * TwoColumn — image + text, image on either side (§7).
  * Single-column on mobile; the second column appears at `lg` (§10.1).
  */
-import { Image } from 'astro:assets';
+import MediaImage from './MediaImage.astro';
+import type { MediaSource } from '@/lib/images';
 import { PHOTO_QUALITY } from '@/lib/layout';
 
 interface Props {
   title?: string;
   eyebrow?: string;
-  image?: ImageMetadata;
+  image?: MediaSource;
   imageAlt?: string;
   imageSide?: 'left' | 'right';
   as?: 'h2' | 'h3';
@@ -41,7 +42,7 @@ const {
   {
     image && (
       <div class:list={['relative', imageSide === 'left' && 'lg:order-1']}>
-        <Image
+        <MediaImage
           src={image}
           alt={imageAlt}
           widths={[480, 720, 1080]}

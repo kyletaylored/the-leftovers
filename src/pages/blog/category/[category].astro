@@ -1,37 +1,33 @@
 ---
 /**
- * /blog/category/<id>: every published post in one category, newest first.
- * One page per category that has posts (src/lib/post-categories.ts); an
- * empty category has no page, so BlogFilters never links to a dead end.
- *
- * Indexable (a category is a real topic page) but left out of site search,
- * like /blog, because it only repeats the posts.
+ * /blog/category/<category>: server-rendered category archive from EmDash.
  */
-import type { GetStaticPaths } from 'astro';
+import { decodeSlug } from 'emdash';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PageHeader from '@/components/PageHeader.astro';
 import Section from '@/components/Section.astro';
 import Button from '@/components/Button.astro';
 import PostCard from '@/components/blog/PostCard.astro';
 import BlogFilters from '@/components/blog/BlogFilters.astro';
-import { POST_CATEGORIES, categoryHref, getPosts, summarize, type PostSummary } from '@/lib/posts';
-import { site } from '@/lib/settings';
+import { POST_CATEGORIES, categoryHref, getPosts, summarize } from '@/lib/posts';
+import { getSite } from '@/lib/settings';
 
-export const getStaticPaths = (async () => {
-  const all = await Promise.all((await getPosts()).map((post) => summarize(post)));
-  return POST_CATEGORIES.filter((c) => all.some((p) => p.category.id === c.id)).map((category) => ({
-    params: { category: category.id },
-    props: { category, all },
-  }));
-}) satisfies GetStaticPaths;
-
-interface Props {
-  category: (typeof POST_CATEGORIES)[number];
-  all: PostSummary[];
+const catParam = decodeSlug(Astro.params.category);
+const category = POST_CATEGORIES.find((c) => c.id === catParam);
+if (!category) {
+  Astro.response.status = 404;
+  return Astro.rewrite('/404');
 }
 
-const { category, all } = Astro.props;
+const [site, rawPosts] = await Promise.all([getSite(), getPosts()]);
+const all = await Promise.all(rawPosts.map((post) => summarize(post)));
 const posts = all.filter((p) => p.category.id === category.id);
+
+if (posts.length === 0) {
+  Astro.response.status = 404;
+  return Astro.rewrite('/404');
+}
+
 const description = `${category.title} from ${site.title}: ${posts.length} post${posts.length === 1 ? '' : 's'}.`;
 ---
 
