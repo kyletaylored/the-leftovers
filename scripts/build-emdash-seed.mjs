@@ -50,13 +50,23 @@ function mediaRef(repoPath, alt = '', caption) {
   const normalized = repoPath
     .replace(/^@\//, 'src/')
     .replace(/^\//, '');
-  const absSrc = path.join(ROOT, normalized);
+  const absSrc = path.resolve(ROOT, normalized);
+  // Image paths come from content files; never copy from outside the repo.
+  if (!absSrc.startsWith(ROOT + path.sep)) {
+    console.warn(`[seed] Skipping media path outside the repo: ${repoPath}`);
+    return undefined;
+  }
   if (!fs.existsSync(absSrc)) {
     console.warn(`[seed] Skipping missing media asset: ${repoPath}`);
     return undefined;
   }
   const relAsset = normalized.replace(/^src\/assets\/img\//, '');
-  const destAbs = path.join(SEED_ASSETS, relAsset);
+  const destAbs = path.resolve(SEED_ASSETS, relAsset);
+  // ...and never write outside seed/assets.
+  if (!destAbs.startsWith(path.resolve(SEED_ASSETS) + path.sep)) {
+    console.warn(`[seed] Skipping media path outside seed/assets: ${repoPath}`);
+    return undefined;
+  }
   fs.mkdirSync(path.dirname(destAbs), { recursive: true });
   if (!fs.existsSync(destAbs)) {
     fs.copyFileSync(absSrc, destAbs);

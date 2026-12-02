@@ -148,12 +148,25 @@ async function api(method, apiPath, body, { allowStatuses = [] } = {}) {
   return json.data !== undefined ? json.data : json;
 }
 
+/**
+ * Resolve `relPath` against the repo root and refuse anything that lands
+ * outside it. Paths here are built from CMS slugs, so a slug like `../x`
+ * must not reach files elsewhere on disk.
+ */
+function repoPath(relPath) {
+  const full = path.resolve(ROOT, relPath);
+  if (full !== ROOT && !full.startsWith(ROOT + path.sep)) {
+    throw new Error(`Refusing to read outside the repo: ${relPath}`);
+  }
+  return full;
+}
+
 function readYaml(relPath) {
-  return parseYaml(fs.readFileSync(path.join(ROOT, relPath), 'utf8')) ?? {};
+  return parseYaml(fs.readFileSync(repoPath(relPath), 'utf8')) ?? {};
 }
 
 function readMarkdown(relPath) {
-  const full = path.join(ROOT, relPath);
+  const full = repoPath(relPath);
   if (!fs.existsSync(full)) return { data: {}, body: '' };
   const raw = fs.readFileSync(full, 'utf8').replace(/\r\n/g, '\n');
   const match = raw.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/);
@@ -463,7 +476,7 @@ async function main() {
   for (const item of await listAllContent('landing')) {
     const wasPublished = item.status === 'published';
     const full = (await api('GET', `/content/landing/${item.id}`)).item;
-    const ymlPath = path.join(ROOT, `src/content/landing/${item.slug}.yml`);
+    const ymlPath = repoPath(`src/content/landing/${item.slug}.yml`);
     const yml = fs.existsSync(ymlPath) ? parseYaml(fs.readFileSync(ymlPath, 'utf8')) ?? {} : {};
     const cleaned = stripLegacySeo(full.data);
 
