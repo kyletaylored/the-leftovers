@@ -8,14 +8,15 @@
  * the photo on the other side. That flips the visual order only, so the reading
  * order stays the same. A row without a photo shows a labelled placeholder.
  */
-import { Image } from 'astro:assets';
+import MediaImage from './MediaImage.astro';
+import type { MediaSource } from '@/lib/images';
 import Icon, { type IconName } from './brand/Icon.astro';
 import ImagePlaceholder from './ImagePlaceholder.astro';
 
 interface Props {
   name: string;
   role: string;
-  image?: ImageMetadata;
+  image?: MediaSource;
   imageAlt?: string;
   links?: Array<{ icon: IconName; href: string; label: string }>;
   layout?: 'compact' | 'row';
@@ -50,7 +51,7 @@ const row = layout === 'row';
     row && (
       <div class="w-full shrink-0 md:w-2/5">
         {image ? (
-          <Image
+          <MediaImage
             src={image}
             alt={imageAlt ?? `${name}, ${role}`}
             widths={[320, 480, 640]}
@@ -67,7 +68,7 @@ const row = layout === 'row';
   }
   {
     !row && image && (
-      <Image
+      <MediaImage
         src={image}
         alt={imageAlt ?? `${name}, ${role}`}
         width={96}

@@ -1,38 +1,39 @@
 ---
 /**
- * Published landing pages, one per `landing` entry with status "published".
- * Built by BlockRenderer from what the team composed in Pages CMS. Drafts
- * build at /preview/<slug> instead (src/pages/preview/[slug].astro).
- *
- * The collision check exists because Astro silently prefers a static route
- * over this dynamic one: a landing page titled "Join" would save fine and
- * then never appear. Failing the build leaves the old site up and says why.
+ * Published landing pages (`/<slug>`), rendered from EmDash's `landing`
+ * collection via `BlockRenderer`. Also supports EmDash's signed draft preview.
  */
-import type { GetStaticPaths } from 'astro';
-import { getCollection } from 'astro:content';
+import { decodeSlug } from 'emdash';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import BlockRenderer from '@/components/BlockRenderer.astro';
+import { getLandingPage } from '@/lib/cms';
 
-export const getStaticPaths = (async () => {
-  const taken = Object.keys(import.meta.glob('/src/pages/**/*.{astro,ts}')).map(
-    (file) => file.replace('/src/pages/', '').split(/[/.]/)[0]
-  );
-  const pages = await getCollection('landing', ({ data }) => data.status === 'published');
-  return pages.map((page) => {
-    if (taken.includes(page.id)) {
-      throw new Error(`Landing page "${page.id}" clashes with the existing /${page.id} page. Rename it.`);
-    }
-    return { params: { slug: page.id }, props: { page } };
-  });
-}) satisfies GetStaticPaths;
+const slug = decodeSlug(Astro.params.slug);
+if (!slug || slug === 'home') {
+  Astro.response.status = 404;
+  return Astro.rewrite('/404');
+}
 
-const { data } = Astro.props.page;
+const page = await getLandingPage(slug);
+if (!page) {
+  Astro.response.status = 404;
+  return Astro.rewrite('/404');
+}
+
+const { data } = page;
 ---
 
 <BaseLayout
   title={data.seo.title ?? data.title}
   description={data.seo.description}
-  noindex={data.seo.noindex}
+  noindex={page.isPreview || data.seo.noindex}
 >
+  {
+    page.isPreview && (
+      <p class="bg-gold px-4 py-2.5 text-center text-sm font-bold text-ink">
+        Draft preview. Changes are visible only in preview mode until published.
+      </p>
+    )
+  }
   <BlockRenderer hero={data.hero} sections={data.sections} />
 </BaseLayout>

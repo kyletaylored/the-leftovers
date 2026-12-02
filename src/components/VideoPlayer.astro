@@ -16,7 +16,7 @@
  */
 import { getImage } from 'astro:assets';
 import VideoPlayerIsland from './VideoPlayerIsland';
-import { resolveImage } from '@/lib/images';
+import { isEmDashMedia, mediaUrl, resolveImage } from '@/lib/images';
 import type { VideoEntry } from '@/lib/video';
 
 interface Props {
@@ -35,7 +35,11 @@ const { as: Heading = 'h3', description = true, captionsOn = video.data.captions
 const { title, file, captions, captionsLang } = video.data;
 
 const posterAsset = await resolveImage(video.data.poster);
-const poster = posterAsset ? await getImage({ src: posterAsset, width: 1280, format: 'webp' }) : undefined;
+const posterSrc = posterAsset
+  ? isEmDashMedia(posterAsset)
+    ? mediaUrl(posterAsset)
+    : (await getImage({ src: posterAsset, width: 1280, format: 'webp' })).src
+  : undefined;
 const captionsLabel = new Intl.DisplayNames(['en'], { type: 'language' }).of(captionsLang) ?? captionsLang;
 ---
 
@@ -44,7 +48,7 @@ const captionsLabel = new Intl.DisplayNames(['en'], { type: 'language' }).of(cap
     client:visible
     src={file}
     type={file.endsWith('.webm') ? 'video/webm' : 'video/mp4'}
-    poster={poster?.src}
+    poster={posterSrc}
     title={title}
     captions={captions}
     captionsLang={captionsLang}

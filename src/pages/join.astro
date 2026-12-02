@@ -1,14 +1,9 @@
 ---
 /**
- * /join — how to get on a squad. Since Nov 2026 it sends people to sign up on
- * the player app (`join.appUrl` in site.yml), where requests, squads and
- * payments live. The site still holds no accounts: it's a link out.
- *
- * With `appUrl` empty it falls back to the request-to-play form (name,
- * contact, division, player class, event, payment method) posting to a
- * Google Form, which replaced "ask in the Discord" in Oct 2026.
+ * /join — how to get on a squad, powered by EmDash `pages` (`join`), `faqs`,
+ * and `site_config`.
  */
-import { getCollection, getEntry, render } from 'astro:content';
+import { PortableText } from 'emdash/ui';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PageHeader from '@/components/PageHeader.astro';
 import Section from '@/components/Section.astro';
@@ -18,21 +13,14 @@ import FaqAccordion from '@/components/FaqAccordion.astro';
 import JoinRequestForm from '@/components/JoinRequestForm.tsx';
 import CtaStrip from '@/components/CtaStrip.astro';
 import Button from '@/components/Button.astro';
+import { getFaqs, getPageCopy } from '@/lib/cms';
 import { resolveHeroImages } from '@/lib/images';
-import { site } from '@/lib/settings';
+import { getSite } from '@/lib/settings';
 
-const page = await getEntry('pages', 'join');
-if (!page) throw new Error('Missing content file: src/content/pages/join.md');
+const [site, page, faqs] = await Promise.all([getSite(), getPageCopy('join'), getFaqs()]);
+if (!page) throw new Error('Missing EmDash page entry: join');
 const heroImages = await resolveHeroImages(page.data.heroImages);
-const { Content } = await render(page);
-
-// The Event dropdown is `join.events` in site.yml, not the events collection:
-// it has to match the Google Form's Event question word for word (docs/JOIN.md).
 const events = site.join.events.map((label) => ({ id: label, label }));
-
-const faqs = (await getCollection('faqs'))
-  .sort((a, b) => a.data.order - b.data.order)
-  .map((faq) => ({ id: faq.id, question: faq.data.question, answer: faq.data.answer }));
 ---
 
 <BaseLayout noindex={page.data.seo.noindex} title={page.data.seo.title ?? page.data.title} description={page.data.seo.description}>
@@ -49,34 +37,34 @@ const faqs = (await getCollection('faqs'))
           <ProcessSteps steps={site.eventProcess.steps} layout="stack" />
         </div>
         <Prose class="lg:pt-16">
-          <Content />
+          <PortableText value={page.data.content} />
         </Prose>
       </div>
     </Section>
   ) : (
-  <Section tone="base">
-    <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:gap-16">
-      <div>
-        <h2 class="mb-6 text-2xl text-bone sm:text-3xl">How it works</h2>
-        <ProcessSteps steps={site.eventProcess.steps} layout="stack" />
-        <Prose class="mt-6">
-          <Content />
-        </Prose>
-      </div>
+    <Section tone="base">
+      <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:gap-16">
+        <div>
+          <h2 class="mb-6 text-2xl text-bone sm:text-3xl">How it works</h2>
+          <ProcessSteps steps={site.eventProcess.steps} layout="stack" />
+          <Prose class="mt-6">
+            <PortableText value={page.data.content} />
+          </Prose>
+        </div>
 
-      <div>
-        <JoinRequestForm
-          client:visible
-          events={events}
-          paymentMethods={site.join.paymentMethods}
-          endpoint={site.join.endpoint || undefined}
-          provider={site.join.provider || undefined}
-          fieldMap={site.join.fieldMap}
-          teamEmail={site.social.email}
-        />
+        <div>
+          <JoinRequestForm
+            client:visible
+            events={events}
+            paymentMethods={site.join.paymentMethods}
+            endpoint={site.join.endpoint || undefined}
+            provider={site.join.provider || undefined}
+            fieldMap={site.join.fieldMap}
+            teamEmail={site.social.email}
+          />
+        </div>
       </div>
-    </div>
-  </Section>
+    </Section>
   )}
 
   <Section tone="sand">

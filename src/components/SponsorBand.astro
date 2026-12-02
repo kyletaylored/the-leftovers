@@ -1,26 +1,13 @@
 ---
 /**
  * SponsorBand — the sponsors row above the footer, on every page.
- *
- * BaseLayout renders it, so a sponsor added in the CMS shows up site-wide with
- * no page edits. It's built on LogoStrip because that wraps: a long sponsor
- * list grows onto new rows instead of overflowing, at the small logo size so
- * the band stays modest. Title sponsors come first, then gold, then
- * supporting, alphabetical within a tier.
- *
- * Renders nothing if there are no sponsors. No JS.
+ * Queries the EmDash `sponsors` collection directly.
  */
-import { getCollection } from 'astro:content';
 import LogoStrip from './LogoStrip.astro';
+import { getSponsors } from '@/lib/cms';
 import { resolveImage } from '@/lib/images';
 
-const tiers = ['title', 'gold', 'supporting'];
-
-const sponsors = (await getCollection('sponsors')).sort(
-  (a, b) =>
-    tiers.indexOf(a.data.tier) - tiers.indexOf(b.data.tier) ||
-    a.data.name.localeCompare(b.data.name)
-);
+const sponsors = await getSponsors();
 
 const items = await Promise.all(
   sponsors.map(async ({ data }) => ({

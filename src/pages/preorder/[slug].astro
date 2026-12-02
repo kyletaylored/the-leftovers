@@ -1,7 +1,7 @@
 ---
-import type { GetStaticPaths } from 'astro';
-import { getCollection, render } from 'astro:content';
 import { getImage } from 'astro:assets';
+import { decodeSlug } from 'emdash';
+import { PortableText } from 'emdash/ui';
 import icon from '@/assets/img/brand/icon.png';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PageHeader from '@/components/PageHeader.astro';
@@ -12,51 +12,42 @@ import Countdown from '@/components/Countdown.astro';
 import Icon from '@/components/brand/Icon.astro';
 import ProductGallery, { type GalleryImage } from '@/components/ProductGallery.tsx';
 import PreorderForm from '@/components/PreorderForm.tsx';
-import { site } from '@/lib/settings';
-import { resolveImage } from '@/lib/images';
+import { getPreorderBySlug } from '@/lib/cms';
+import { getSite } from '@/lib/settings';
+import { emdashTransformUrl, isEmDashMedia, mediaDimensions, mediaUrl, resolveImage } from '@/lib/images';
 import { money, fullDate } from '@/lib/format';
 
-export const getStaticPaths = (async () => {
-  const campaigns = await getCollection('preorders', ({ data }) => data.status !== 'draft');
-  return campaigns.map((campaign) => ({
-    params: { slug: campaign.id },
-    props: { campaign },
-  }));
-}) satisfies GetStaticPaths;
+const slug = decodeSlug(Astro.params.slug);
+if (!slug) {
+  Astro.response.status = 404;
+  return Astro.rewrite('/404');
+}
 
-const { campaign } = Astro.props;
-const { Content } = await render(campaign);
+const [site, campaign] = await Promise.all([getSite(), getPreorderBySlug(slug)]);
+if (!campaign) {
+  Astro.response.status = 404;
+  return Astro.rewrite('/404');
+}
+
 const d = campaign.data;
-
-// Closed is DERIVED from the deadline, with `status` as an override — same
-// rule as events. Nobody should have to remember to close a drop by hand.
 const closedByDate = d.closesAt.getTime() + 24 * 60 * 60 * 1000 < Date.now();
 const isOpen = d.status === 'open' && !closedByDate;
 
 const variantImages = await Promise.all(
-  d.variants.map(async (variant) => ({ ...variant, asset: await resolveImage(variant.image) }))
+  d.variants.map(async (variant) => {
+    const asset = await resolveImage(variant.image);
+    const key = isEmDashMedia(asset) ? asset.id : typeof variant.image === 'string' ? variant.image : variant.name;
+    return { ...variant, asset, key };
+  })
 );
 
-/**
- * Variants that share the same `image` (e.g. V1 and V2 shot together) are
- * one gallery slide, not two duplicates — grouped by the raw content path
- * before resolving/optimizing, since that's stable regardless of whether
- * the image actually exists.
- */
 const variantGroups = variantImages.reduce<(typeof variantImages)[]>((groups, variant) => {
-  const group = groups.find((g) => g[0].image === variant.image);
+  const group = groups.find((g) => g[0].key === variant.key && Boolean(variant.asset));
   if (group) group.push(variant);
   else groups.push([variant]);
   return groups;
 }, []);
 
-/**
- * Every group becomes a gallery slide, whether or not it has a real photo
- * yet. A missing photo resolves to the mascot icon rather than a special
- * "no image" case — ProductGallery only has to know how to render a slide,
- * not two kinds of slide. `isPlaceholder` just tones it down and lets the
- * icon sit inset (object-contain) instead of filling the frame.
- */
 const galleryImages: GalleryImage[] = await Promise.all(
   variantGroups.map(async (group) => {
     const names = group.map((v) => v.name).join(' / ');
@@ -67,6 +58,22 @@ const galleryImages: GalleryImage[] = await Promise.all(
     const asset = group[0].asset;
 
     if (asset) {
+      if (isEmDashMedia(asset)) {
+        const rawUrl = mediaUrl(asset, Astro.locals.emdash?.getPublicMediaUrl)!;
+        const { width, height } = mediaDimensions(asset);
+        const widths = [480, 720, 960].filter((w) => w <= width);
+        const effWidths = widths.length > 0 ? widths : [width];
+        const tr = (w: number) => emdashTransformUrl(rawUrl, { width: w });
+        return {
+          src: tr(effWidths[effWidths.length - 1]),
+          srcSet: effWidths.map((w) => `${tr(w)} ${w}w`).join(', '),
+          width,
+          height,
+          alt: group[0].imageAlt ?? asset.alt ?? `${d.title} ${names}`,
+          title: names,
+          description,
+        };
+      }
       const optimized = await getImage({ src: asset, widths: [480, 720, 960], format: 'webp' });
       return {
         src: optimized.src,
@@ -78,6 +85,7 @@ const galleryImages: GalleryImage[] = await Promise.all(
         description,
       };
     }
+
     const placeholder = await getImage({ src: icon, widths: [320, 640], format: 'webp' });
     return {
       src: placeholder.src,
@@ -96,12 +104,6 @@ const raised = d.cause ? d.cause.unitsSold * d.cause.donationPerUnit : 0;
 const goal = d.cause ? d.cause.goalUnits * d.cause.donationPerUnit : 0;
 const pct = goal > 0 ? Math.min(100, Math.round((raised / goal) * 100)) : 0;
 
-/**
- * Google's merchant-listing check requires `image` and wants `brand` to be a
- * Brand object: a bare `@id` pointing at the SportsTeam node is flagged as
- * the wrong type. Real variant photos come first; the OG card stands in
- * when no variant has a photo yet.
- */
 const productImages = galleryImages
   .filter((img) => !img.isPlaceholder)
   .map((img) => new URL(img.src, Astro.site).href);
@@ -135,7 +137,6 @@ const schema = [
 
   <Section tone="base">
     <div class="grid gap-10 lg:grid-cols-[1.1fr_1fr] lg:gap-14">
-      <!-- The pitch -->
       <div>
         <div class="flex flex-wrap items-baseline gap-x-4 gap-y-2">
           <p class="numeral text-4xl leading-none sm:text-5xl">{money(d.price, d.currency)}</p>
@@ -158,10 +159,9 @@ const schema = [
         {isOpen && <div class="mt-6"><Countdown target={d.closesAt} endOfDay passedLabel="Orders have closed" /></div>}
 
         <Prose class="mt-8">
-          <Content />
+          <PortableText value={d.pitch} />
         </Prose>
 
-        <!-- Cause progress. unitsSold is hand-entered; see docs/PREORDERS.md -->
         {
           d.cause && (
             <div class="mt-10 rounded-sm border border-ink-600 bg-ink-800 p-6">
@@ -199,10 +199,6 @@ const schema = [
         }
       </div>
 
-      <!-- Mockups: one main image + thumbnails, so N versions no longer
-           means N full-width stacked images pushing the order form down the
-           page. Client-side only for the swap/modal interaction; the images
-           themselves are already optimized above. -->
       <div>
         <ProductGallery client:visible images={galleryImages} />
         <p class="mt-4 text-xs text-bone-muted">Mockups are not final artwork.</p>
@@ -210,7 +206,6 @@ const schema = [
     </div>
   </Section>
 
-  <!-- The form -->
   <Section
     id="order"
     tone="alt"

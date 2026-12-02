@@ -13,11 +13,13 @@
  * box that posts nowhere is worse than no signup box: people type an address,
  * believe they're subscribed, and hear nothing.
  */
-import { site } from '@/lib/settings';
+import { getSite } from '@/lib/settings';
 import Lantern from './brand/Lantern.astro';
 import MascotMark from './brand/MascotMark.astro';
 import Icon from './brand/Icon.astro';
 import FormField from './form/FormField.astro';
+
+const site = await getSite();
 
 interface Props {
   title?: string;

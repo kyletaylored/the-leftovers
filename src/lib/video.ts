@@ -1,38 +1,78 @@
-/* -------------------------------------------------------------------------
- * Videos: the home page pick and VideoObject structured data.
- *
- * A video and its WebVTT captions live in public/video/; the poster is a
- * normal image under src/assets/img/videos/. `scripts/prepare-video.py`
- * makes all three, with a first draft of the captions from Whisper.
- * ---------------------------------------------------------------------- */
-import { getCollection, type CollectionEntry } from 'astro:content';
 import { getImage } from 'astro:assets';
-import { resolveImage } from './images';
+import { getEmDashCollection } from 'emdash';
+import { isEmDashMedia, mediaUrl, resolveImage, type EmDashMedia } from './images';
 import { isoDateTime } from './format';
 
-export type VideoEntry = CollectionEntry<'videos'>;
-
-/** The video the home page shows: the lowest `order` with showOnHome on. */
-export async function homeVideo(): Promise<VideoEntry | undefined> {
-  const videos = await getCollection('videos', ({ data }) => data.showOnHome);
-  return videos.sort((a, b) => a.data.order - b.data.order || a.id.localeCompare(b.id))[0];
+export interface VideoEntry {
+  id: string;
+  data: {
+    title: string;
+    description: string;
+    file: string;
+    poster: EmDashMedia | string;
+    posterAlt: string;
+    captions?: string;
+    captionsLang: string;
+    captionsOn: boolean;
+    uploadDate: Date;
+    showOnHome: boolean;
+    order: number;
+  };
 }
 
-/**
- * VideoObject structured data for a page that shows the video. Google needs
- * name, thumbnailUrl and uploadDate.
- */
+function mapVideo(raw: { id: string; data: Record<string, any> }): VideoEntry {
+  const d = raw.data;
+  const poster = d.poster as EmDashMedia;
+  return {
+    id: raw.id,
+    data: {
+      title: String(d.title ?? ''),
+      description: String(d.description ?? ''),
+      file: String(d.video_url ?? ''),
+      poster,
+      posterAlt: poster?.alt ?? String(d.title ?? ''),
+      captions: d.captions_url ? String(d.captions_url) : undefined,
+      captionsLang: d.captions_lang ? String(d.captions_lang) : 'en',
+      captionsOn: d.captions_on !== false,
+      uploadDate: d.upload_date ? new Date(String(d.upload_date)) : new Date(),
+      showOnHome: Boolean(d.show_on_home),
+      order: typeof d.sort_order === 'number' ? d.sort_order : 100,
+    },
+  };
+}
+
+export async function getVideos(): Promise<VideoEntry[]> {
+  const { entries } = await getEmDashCollection('videos', { limit: 50 });
+  return entries
+    .map((e) => mapVideo({ id: e.id, data: e.data as Record<string, any> }))
+    .sort((a, b) => a.data.order - b.data.order || a.id.localeCompare(b.id));
+}
+
+export async function homeVideo(): Promise<VideoEntry | undefined> {
+  const videos = await getVideos();
+  return videos.find((v) => v.data.showOnHome);
+}
+
 export async function videoSchema(video: VideoEntry, site: URL) {
   const { title, description, file, poster, uploadDate } = video.data;
   const asset = await resolveImage(poster);
-  const thumb = asset ? await getImage({ src: asset, width: 1280, format: 'jpg' }) : undefined;
+  let thumbnailUrl: string | undefined;
+  if (asset) {
+    if (isEmDashMedia(asset)) {
+      const u = mediaUrl(asset);
+      thumbnailUrl = u ? new URL(u, site).href : undefined;
+    } else {
+      const thumb = await getImage({ src: asset, width: 1280, format: 'jpg' });
+      thumbnailUrl = new URL(thumb.src, site).href;
+    }
+  }
   return {
     '@type': 'VideoObject',
     name: title,
     description,
     uploadDate: isoDateTime(uploadDate),
     contentUrl: new URL(file, site).href,
-    ...(thumb ? { thumbnailUrl: new URL(thumb.src, site).href } : {}),
+    ...(thumbnailUrl ? { thumbnailUrl } : {}),
     publisher: { '@id': new URL('/#team', site).href },
   };
 }

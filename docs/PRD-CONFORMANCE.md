@@ -8,7 +8,7 @@ shipped, what deviates and why, and what is deliberately not built.
 Sections are dated where they were written, and later passes are appended
 rather than rewritten. For **current state and open work in one place**, read
 [HANDOFF.md](HANDOFF.md). The most recent pass is
-[Nov 2026: design system codified](#nov-2026-design-system-codified).
+[Nov 2026: EmDash CMS & Cloudflare Workers migration](#nov-2026-emdash-cms--cloudflare-workers-migration).
 
 Legend: **Done** · **Deviation** (built differently, with reason) ·
 **Not built** (out of Phase 1 scope, or blocked on a decision)
@@ -676,3 +676,44 @@ from earlier decisions here.
   to `app.theleftoverspb.com`, where new accounts wait for the team to let them
   in. This site still holds no accounts: it's a link out, so no CSP change.
   `join.appUrl` in `site.yml` controls it, and clearing it brings the form back.
+
+---
+
+## Nov 2026: EmDash CMS & Cloudflare Workers migration
+
+At the owner's request, the site migrated from **Pages CMS + GitHub Pages** to
+**EmDash CMS (`emdash@1.6`) + Cloudflare Workers (D1 + R2 + KV)** (with local
+development running on `@astrojs/node` + SQLite `./data.db` + `./uploads`):
+
+- **Why:** Pages CMS required every non-technical content editor to create a
+  GitHub account, lacked a real visual block-building UI for the site's 15
+  marketing/landing blocks, and required waiting ~2 minutes per commit for
+  GitHub Actions to rebuild static HTML before previewing a draft.
+- **What changed:**
+  - **Admin Studio (`/_emdash/admin`):** Editors sign in on a Leftovers-branded
+    login screen (`/_emdash/admin/login`) via Google OAuth, Discord OAuth,
+    passwordless Email Magic Links (`cloudflareEmail`), or WebAuthn passkeys
+    with zero GitHub involvement, edit drafts live, preview immediately at
+    `/preview/<slug>` and `/preview/blog/<slug>`, and publish instantly without
+    waiting on CI rebuilds.
+  - **Homepage promoted to `landing/home` blocks:** `/` now renders from the
+    published `home` entry in the `landing` collection through
+    `BlockRenderer.astro`, while keeping `WebSite` + `SportsTeam` JSON-LD on `/`.
+  - **Live FTS5 search (`/search`):** EmDash's SQLite/D1 FTS5 `search()`
+    replaced static build-time Pagefind, removing `'wasm-unsafe-eval'` from
+    `script-src` in the CSP and making search work under `npm run dev`.
+  - **Active strict CSP on SSR (`src/middleware.ts`):** Moving to Cloudflare
+    Workers finally activates the strict CSP and hardening headers (previously
+    inert on GitHub Pages) across all SSR responses, while allowing same-origin
+    framing on `/design` and `/preview/*` and exempting `/_emdash/*`.
+  - **Required `alt` text policy (`src/plugins/require-media-alt.ts`):**
+    Replaces the `.pages.yml` static field check with an EmDash
+    `content:beforePublish` / `content:beforeSchedule` policy plugin that blocks
+    publishing any entry whose images lack `alt` text in both the entry and the
+    Media Library.
+  - **Non-goals still honoured:** Player accounts, squad placement, payments and
+    checkout remain out of this site (in `platform/` or external providers).
+- **30 Nov 2026, deploys:** code pushed to `main` is deployed by Cloudflare's
+  Workers Builds instead of a GitHub Actions workflow, so no Cloudflare API
+  token is stored in this public repo. `.github/workflows/ci.yml` still builds
+  every pull request.

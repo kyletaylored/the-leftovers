@@ -27,27 +27,31 @@
  */
 import { FULL_BLEED_SIZES, PHOTO_QUALITY } from '@/lib/layout';
 import { Image } from 'astro:assets';
+import MediaImage from './MediaImage.astro';
 import logo from '@/assets/img/brand/logo.png';
 import RuyiCloud from './brand/RuyiCloud.astro';
 import TerracedDivider from './brand/TerracedDivider.astro';
 import CloudCorner from './brand/CloudCorner.astro';
 import RiceTerraces from './brand/RiceTerraces.astro';
-import { site } from '@/lib/settings';
+import type { MediaSource } from '@/lib/images';
+import { getSite } from '@/lib/settings';
 
 interface Props {
   variant?: 'brand' | 'ornate' | 'image' | 'video' | 'text';
   title?: string;
   tagline?: string;
-  image?: ImageMetadata;
+  image?: MediaSource;
   imageAlt?: string;
   /** `video` variant: path to the looping clip, e.g. "/video/break.mp4". */
   video?: string;
   /** Required for `video` — it's the poster AND the reduced-motion fallback. */
-  poster?: ImageMetadata;
+  poster?: MediaSource;
   /** Ambient motion: drifting sand, swaying terraces (ornate). */
   animate?: boolean;
   class?: string;
 }
+
+const site = await getSite();
 
 const {
   variant = 'brand',
@@ -79,7 +83,7 @@ const actions = Astro.slots.has('actions') ? (await Astro.slots.render('actions'
   {
     (variant === 'image' || variant === 'video') && backdrop && (
       <>
-        <Image
+        <MediaImage
           src={backdrop}
           alt={imageAlt}
           widths={[640, 960, 1440, 1920]}

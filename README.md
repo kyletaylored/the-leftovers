@@ -103,7 +103,7 @@ The contour lines on the jersey body are the source of the `.bg-sand` texture.
 | CMS | [Pages CMS](https://pagescms.org) — config in `.pages.yml` |
 | Fonts | Astro's font API, self-hosted: Gasoek One and Inter (subset), plus the licensed CC Monster Mash Worn wordmark face (not subset, per its licence) |
 | Design system | `/design` page (every component) + Storybook 10 (foundations + islands, play tests via Vitest) |
-| Hosting | **GitHub Pages** today (`.github/workflows/deploy.yml`); Cloudflare Pages config is committed and ready |
+| Hosting | **Cloudflare Workers** (D1 + R2 + KV), deployed by Workers Builds on each push to `main` |
 
 ### Islands, and what they cost
 
@@ -242,14 +242,15 @@ scripts/                   make-og-default, prep-brand-assets, make-pattern-tile
 - Section-by-section PRD audit — what shipped, what deviates and why:
   **[docs/PRD-CONFORMANCE.md](docs/PRD-CONFORMANCE.md)**
 
-Day to day: a save in Pages CMS is a commit to `main`, which triggers
-`.github/workflows/deploy.yml` and is live in a couple of minutes. There is no
-manual deploy step.
+Day to day: content edits in EmDash (`/_emdash/admin`) are live as soon as
+they're published, with no build. Code pushed to `main` is built and deployed
+by Cloudflare's Workers Builds
+([docs/DEPLOY.md](docs/DEPLOY.md#4a-automatic-deploys-workers-builds)), and
+pull requests are checked by `.github/workflows/ci.yml`.
 
-The workflow runs `npm run build`, which is `astro check && astro build && pagefind` — a
-type error or a content file that doesn't match its schema fails the build
-rather than deploying a broken page, and a failed build leaves the live site
-serving the last good version.
+The build runs `astro check` first, so a type error fails it rather than
+deploying a broken page, and a failed build leaves the live site serving the
+last good version.
 
 ---
 
@@ -301,11 +302,9 @@ label does.
 
 These are decisions for the team, not code gaps:
 
-1. **Security headers are not active yet.** `public/_headers` carries the
-   strict CSP and the security headers, but those are a *Cloudflare Pages*
-   feature — GitHub Pages ignores the file entirely. They start working the
-   day the site moves to Cloudflare Pages (see
-   [docs/DEPLOY.md](docs/DEPLOY.md)); there's nothing to change in the repo.
+1. **Security headers are active.** Since the move to Cloudflare Workers,
+   `src/middleware.ts` sets the strict CSP and security headers on server
+   responses and `public/_headers` sets them on static assets.
 2. **Discord** — the team doesn't run one right now, so `social.discord` is
    empty and every Discord element hides itself. If one starts, set
    `social.discord` (and optionally `discordServerId` for the live widget) in

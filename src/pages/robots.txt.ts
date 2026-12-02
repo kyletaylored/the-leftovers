@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { site } from '@/lib/settings';
+import { getSite } from '@/lib/settings';
 
 /**
  * robots.txt (§10.3). Generated rather than static so the sitemap URL can't
@@ -43,7 +43,8 @@ const AI_TRAINING_BOTS = [
   'cohere-training-data-crawler',
 ];
 
-export const GET: APIRoute = ({ site: origin }) => {
+export const GET: APIRoute = async ({ site: origin }) => {
+  const site = await getSite();
   const policy = site.search.aiCrawlers;
   const blocked =
     policy === 'block' ? [...AI_SEARCH_BOTS, ...AI_TRAINING_BOTS] : policy === 'search-only' ? AI_TRAINING_BOTS : [];

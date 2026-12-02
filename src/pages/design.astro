@@ -23,7 +23,8 @@ import seigaihaArt from '@/assets/img/brand/seigaiha.png';
 import { palette } from '@/lib/palette';
 import { textures } from '@/lib/textures';
 import { catalog } from '@/lib/components';
-import { getCollection, getEntry } from 'astro:content';
+import { getFaqs, getLandingPage, getPageCopy, getProducts, getTeamMembers } from '@/lib/cms';
+import { getVideos } from '@/lib/video';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import DocSection from '@/components/design/DocSection.astro';
 import Specimen from '@/components/design/Specimen.astro';
@@ -95,7 +96,7 @@ import SiteSearch from '@/components/SiteSearch.tsx';
 import { latestPosts, type PostSummary } from '@/lib/posts';
 
 import { getEvents } from '@/lib/events';
-import { site } from '@/lib/settings';
+import { getSite } from '@/lib/settings';
 import { monthDay } from '@/lib/format';
 import { strokedIconNames, filledIconNames } from '@/lib/icons';
 import type { CloudVariant } from '@/lib/clouds';
@@ -116,10 +117,11 @@ import infamousLogo from '@/assets/img/sponsors/infamous-paintball.png';
 import kineticLogo from '@/assets/img/sponsors/kinetic-paintball.png';
 
 // ---------------------------------------------------------------- data --
-const [members, faqs, products, { upcoming, past, next }] = await Promise.all([
-  getCollection('team'),
-  getCollection('faqs'),
-  getCollection('products'),
+const [site, members, faqs, products, { upcoming, past, next }] = await Promise.all([
+  getSite(),
+  getTeamMembers(true),
+  getFaqs(),
+  getProducts(),
   getEvents(),
 ]);
 
@@ -133,7 +135,7 @@ countdownSample.setUTCDate(countdownSample.getUTCDate() + 30);
 const samplePast = past[0];
 const feeEvent = allEvents.find((event) => event.data.fees.length > 0);
 const squadEvent = samplePast ?? sampleEvent;
-const sampleFaqs = faqs.sort((a, b) => a.data.order - b.data.order).slice(0, 3);
+const sampleFaqs = faqs.sort((a, b) => a.order - b.order).slice(0, 3);
 
 // Ticker lines from real collections: upcoming events, the next one flagged.
 // Falls back to recent events if none are upcoming.
@@ -267,7 +269,7 @@ const num = (id: string) => {
 };
 const nav = navGroups.map((g) => ({ ...g, sections: g.sections.map((sec) => ({ ...sec, number: num(sec.id) })) }));
 
-const privacyPage = await getEntry('pages', 'privacy');
+const privacyPage = await getPageCopy('privacy');
 
 const threeColItems: { icon: 'jersey' | 'calendar' | 'trophy'; title: string; body: string }[] = [
   { icon: 'jersey', title: 'Bring your own gear', body: 'Your marker, mask and pods. No loaners.' },
@@ -277,9 +279,9 @@ const threeColItems: { icon: 'jersey' | 'calendar' | 'trophy'; title: string; bo
 
 const positions = ['Wherever you need me', 'Front', 'Mid', 'Back', 'Snake', 'Insert'];
 
-const specimenVideo = (await getCollection('videos')).sort((a, b) => a.data.order - b.data.order)[0];
+const specimenVideo = (await getVideos())[0];
 
-const landingHome = (await getCollection('landing')).find((page) => page.id === 'home');
+const landingHome = await getLandingPage('home', { allowDraft: true });
 const blockSpecimen = landingHome?.data.sections.slice(-2) ?? [];
 ---
 
@@ -852,7 +854,7 @@ const blockSpecimen = landingHome?.data.sections.slice(-2) ?? [];
           </Prose>
         </Specimen>
         <Specimen title="FaqAccordion" class="lg:col-span-2" file="src/components/FaqAccordion.astro" note="Native <details>, zero JS. Feed it the faqs collection.">
-          <FaqAccordion items={sampleFaqs.map((f) => ({ question: f.data.question, answer: f.data.answer }))} />
+          <FaqAccordion items={sampleFaqs} />
         </Specimen>
       </div>
     </DocSection>

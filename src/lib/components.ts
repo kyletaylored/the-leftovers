@@ -501,6 +501,7 @@ export const catalog: CatalogEntry[] = [
   { name: 'SponsorBand', file: 'SponsorBand.astro', kind: 'Astro', group: 'site', section: 'marketing', use: 'Sponsors row above the footer. Rendered by BaseLayout.', data: 'sponsors collection' },
   { name: 'Footer', file: 'Footer.astro', kind: 'Astro', group: 'site', section: 'index', use: 'Site footer. Rendered by BaseLayout.' },
   { name: 'Seo', file: 'Seo.astro', kind: 'Astro', group: 'site', section: 'index', use: 'Head metadata. Pass title/description/noindex/schema to BaseLayout instead.' },
+  { name: 'MediaImage', file: 'MediaImage.astro', kind: 'Astro', group: 'marketing', section: 'imagery', internal: true, use: 'Renders either an EmDash Media Library object or a static Astro ImageMetadata asset.' },
 ];
 
 /** Page recipes: tried compositions, from the real pages. Top to bottom. */

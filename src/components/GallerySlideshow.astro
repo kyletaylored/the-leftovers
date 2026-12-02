@@ -2,16 +2,10 @@
 /**
  * GallerySlideshow — server half of the Slideshow island.
  *
- * Resolves every photo through Astro's image service at build time and hands
- * the React island finished `src`/`srcSet` strings. The island therefore
- * ships behaviour only; no image optimization, no asset imports and no
- * `ImageMetadata` cross the bundle boundary.
- *
- * Renders the shared mascot empty state when there are no photos yet, so the
- * section is safe to place on a page before the photography exists.
+ * Supports both EmDash Media Library objects (transformed via EmDash's wrapped
+ * `/_image` endpoint) and local static `ImageMetadata` assets.
  */
 import { getImage } from 'astro:assets';
-import type { CollectionEntry } from 'astro:content';
 import Slideshow, {
   type Slide,
   type SlideshowCaptionStyle,
@@ -20,20 +14,23 @@ import Slideshow, {
   type SlideshowTone,
 } from './Slideshow.tsx';
 import MascotCallout from './MascotCallout.astro';
-import { resolveImage } from '@/lib/images';
+import type { GalleryEntry } from '@/lib/cms';
+import {
+  emdashTransformUrl,
+  isEmDashMedia,
+  mediaDimensions,
+  mediaUrl,
+  resolveImage,
+} from '@/lib/images';
 import { PHOTO_QUALITY } from '@/lib/layout';
 
 interface Props {
-  galleries: CollectionEntry<'galleries'>[];
-  /** Advance automatically. Off by default; ignored under reduced-motion. */
+  galleries: GalleryEntry[];
   autoplayMs?: number;
-  /** See Slideshow.tsx — `peek` (default), `single`, full-bleed `hero` or `showcase`. */
   layout?: SlideshowLayout;
   indicators?: SlideshowIndicators;
-  /** `grid` indicators: thumbnails per page. */
   pageSize?: number;
   captionStyle?: SlideshowCaptionStyle;
-  /** `showcase` only: overlay colour (ink | crimson | forest). */
   tone?: SlideshowTone;
   emptyTitle?: string;
   emptyBody?: string;
@@ -53,51 +50,73 @@ const {
   class: className = '',
 } = Astro.props;
 
-const photos = galleries
+const photos = [...galleries]
   .sort((a, b) => a.data.order - b.data.order)
   .flatMap((gallery) =>
     gallery.data.photos.map((photo) => ({ ...photo, galleryTitle: gallery.data.title }))
   );
 
+const widths = layout === 'showcase' || layout === 'hero' ? [640, 960, 1440, 1920] : [480, 768, 1200];
+
 const resolved = await Promise.all(
-    photos.map(async (photo) => {
-      const asset = await resolveImage(photo.image);
-      if (!asset) return null;
+  photos.map(async (photo) => {
+    const asset = await resolveImage(photo.image);
+    if (!asset) return null;
 
-      const optimized = await getImage({
-        src: asset,
-        // Full-bleed layouts need a desktop-width source; boxed ones don't.
-        widths: layout === 'showcase' || layout === 'hero' ? [640, 960, 1440, 1920] : [480, 768, 1200],
-        quality: PHOTO_QUALITY,
-        format: 'webp',
-      });
-
-      // Keep all three at one quality. A size that matches the srcset then
-      // reuses its file; different qualities added 14MB of near-duplicates.
-      // The grid shows many at once, so it gets its own small files.
-      const thumb = indicators === 'grid' ? await getImage({ src: asset, width: 320, quality: PHOTO_QUALITY, format: 'webp' }) : undefined;
-      // Only downloaded when someone magnifies in the lightbox.
-      const zoom = indicators === 'grid' ? await getImage({ src: asset, width: asset.width, quality: PHOTO_QUALITY, format: 'webp' }) : undefined;
-
-      const slide: Slide = {
-        src: optimized.src,
-        srcSet: optimized.srcSet.attribute || undefined,
-        thumbSrc: thumb?.src,
-        zoomSrc: zoom?.src,
-        width: Number(optimized.attributes.width ?? asset.width),
-        height: Number(optimized.attributes.height ?? asset.height),
-        alt: photo.alt,
-        // The photo's own line, with the gallery title as its kicker. A photo
-        // with no caption shows the gallery title alone (the old behaviour).
+    if (isEmDashMedia(asset)) {
+      const rawUrl = mediaUrl(asset, Astro.locals.emdash?.getPublicMediaUrl);
+      if (!rawUrl) return null;
+      const { width, height } = mediaDimensions(asset);
+      const cappedWidths = widths.filter((w) => w <= width);
+      const effectiveWidths = cappedWidths.length > 0 ? cappedWidths : [width];
+      const maxW = effectiveWidths[effectiveWidths.length - 1];
+      return {
+        src: emdashTransformUrl(rawUrl, { width: maxW, quality: PHOTO_QUALITY }),
+        srcSet: effectiveWidths
+          .map((w) => `${emdashTransformUrl(rawUrl, { width: w, quality: PHOTO_QUALITY })} ${w}w`)
+          .join(', '),
+        thumbSrc:
+          indicators === 'grid'
+            ? emdashTransformUrl(rawUrl, { width: Math.min(320, width), quality: PHOTO_QUALITY })
+            : undefined,
+        zoomSrc: indicators === 'grid' ? rawUrl : undefined,
+        width,
+        height,
+        alt: photo.alt || asset.alt || '',
         caption: photo.caption,
         kicker: photo.kicker ?? photo.galleryTitle,
-      };
-      return slide;
-    })
+      } satisfies Slide;
+    }
+
+    const optimized = await getImage({
+      src: asset,
+      widths,
+      quality: PHOTO_QUALITY,
+      format: 'webp',
+    });
+    const thumb =
+      indicators === 'grid'
+        ? await getImage({ src: asset, width: 320, quality: PHOTO_QUALITY, format: 'webp' })
+        : undefined;
+    const zoom =
+      indicators === 'grid'
+        ? await getImage({ src: asset, width: asset.width, quality: PHOTO_QUALITY, format: 'webp' })
+        : undefined;
+
+    return {
+      src: optimized.src,
+      srcSet: optimized.srcSet.attribute || undefined,
+      thumbSrc: thumb?.src,
+      zoomSrc: zoom?.src,
+      width: Number(optimized.attributes.width ?? asset.width),
+      height: Number(optimized.attributes.height ?? asset.height),
+      alt: photo.alt,
+      caption: photo.caption,
+      kicker: photo.kicker ?? photo.galleryTitle,
+    } satisfies Slide;
+  })
 );
 
-// flatMap narrows without a type predicate, which TS won't accept against an
-// already-annotated element type.
 const slides: Slide[] = resolved.flatMap((slide) => (slide ? [slide] : []));
 ---
 

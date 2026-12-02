@@ -10,7 +10,7 @@
  * finish and an expandable list of every squad. The list is a native
  * <details>, so it needs no JS.
  */
-import { Image } from 'astro:assets';
+import MediaImage from './MediaImage.astro';
 import Icon from './brand/Icon.astro';
 import BrandRule from './brand/BrandRule.astro';
 import Button from './Button.astro';
@@ -54,7 +54,7 @@ const squadCount = `${squads.length} ${squads.length === 1 ? 'squad' : 'squads'}
   {
     coverAsset && (
       <div class="relative aspect-[16/9] overflow-hidden bg-ink-900">
-        <Image
+        <MediaImage
           src={coverAsset}
           alt={coverAlt ?? ''}
           widths={[400, 640, 960]}

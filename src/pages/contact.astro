@@ -1,26 +1,27 @@
 ---
-import { getCollection, getEntry, render } from 'astro:content';
+import { PortableText } from 'emdash/ui';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PageHeader from '@/components/PageHeader.astro';
-import { resolveHeroImages } from '@/lib/images';
 import Section from '@/components/Section.astro';
 import Prose from '@/components/Prose.astro';
 import Button from '@/components/Button.astro';
 import Icon, { type IconName } from '@/components/brand/Icon.astro';
 import MascotCallout from '@/components/MascotCallout.astro';
 import LogoStrip from '@/components/LogoStrip.astro';
-import { resolveImage } from '@/lib/images';
-import { site } from '@/lib/settings';
+import { getPageCopy, getSponsors } from '@/lib/cms';
+import { resolveHeroImages, resolveImage } from '@/lib/images';
+import { getSite } from '@/lib/settings';
 
-const page = await getEntry('pages', 'contact');
-if (!page) throw new Error('Missing content file: src/content/pages/contact.md');
+const [site, page, sponsors] = await Promise.all([
+  getSite(),
+  getPageCopy('contact'),
+  getSponsors(),
+]);
+if (!page) throw new Error('Missing EmDash page entry: contact');
 const heroImages = await resolveHeroImages(page.data.heroImages);
-const { Content } = await render(page);
 
-// Partners named in the sponsorship copy, as logos. Same source as the
-// sponsor marquee, so adding a sponsor in the CMS adds it here.
 const partners = await Promise.all(
-  (await getCollection('sponsors')).map(async (sponsor) => ({
+  sponsors.map(async (sponsor) => ({
     name: sponsor.data.name,
     alt: sponsor.data.logoAlt,
     href: sponsor.data.url,
@@ -56,12 +57,6 @@ const routes: Array<{ icon: IconName; label: string; value: string; href: string
       ]
     : []),
 ];
-
-/**
- * Deliberately no general contact <form> here — email needs no backend or
- * relay, and this is the one page where that tradeoff is invisible to the
- * visitor (§2, §4). Roster/event requests go through /join instead.
- */
 ---
 
 <BaseLayout
@@ -96,7 +91,7 @@ const routes: Array<{ icon: IconName; label: string; value: string; href: string
 
       <div>
         <Prose>
-          <Content />
+          <PortableText value={page.data.content} />
         </Prose>
         <div class="mt-8 flex flex-wrap gap-3">
           <Button href="/join">Send a join request</Button>

@@ -1,173 +1,202 @@
-# One-time setup: hosting, domain, CMS
+# One-time setup & deployment: Cloudflare Workers + EmDash CMS
 
 This is the setup a developer does once. Day-to-day publishing needs none of
-it — see [EDITING.md](EDITING.md).
-
-Current state: **GitHub Pages**, custom domain **theleftoverspb.com**.
-Cloudflare Pages is the PRD's recommendation (§4.1) and its config is already
-committed; moving there is a ~10 minute job whenever the team wants it. See
-[Moving to Cloudflare Pages](#moving-to-cloudflare-pages) for what it buys.
+it — editors sign in at `/_emdash/admin` with a passkey and publish directly
+(see [EDITING.md](EDITING.md)).
 
 ---
 
-## 1. GitHub
+## 1. Architecture overview
 
-The repo has to live on GitHub: Pages CMS authenticates through a GitHub App,
-so that's not optional (PRD §4).
-
-Anyone who should be able to edit content needs write access to this repo.
-There are no separate CMS accounts to manage — GitHub access *is* CMS access.
-
----
-
-## 2. GitHub Pages
-
-**Settings → Pages → Build and deployment → Source: GitHub Actions.**
-
-That's the whole setup. Two workflows do the rest:
-
-- `.github/workflows/deploy.yml`: every push to `main` — including a
-  content save from Pages CMS, which commits straight to `main` — builds and
-  deploys. `workflow_dispatch` lets you re-deploy the current `main` from
-  the Actions tab without pushing an empty commit.
-- `.github/workflows/ci.yml`: pull requests get one check, **CI / Build**,
-  which runs the same install and build and nothing else. No Pages artifact,
-  no deploy job, read-only permissions, so a broken PR is caught without
-  touching the live site.
-- Both run on a pinned `ubuntu-24.04` runner (not `ubuntu-latest`). Move
-  both files together when you bump it.
-
-**If a deploy hangs** on the `actions/deploy-pages` step, that's GitHub
-Pages processing the upload, not the build. Don't cancel it: a cancelled
-deployment is marked `error` on GitHub's side and the next one can then
-sit "in progress" too. `deploy-pages` gives up on its own after 10 minutes
-(the job itself is capped at 15). Then re-run it from the Actions tab, and
-check [githubstatus.com](https://www.githubstatus.com) if it hangs again.
-
-The build step is `npm run build` (`astro check && astro build`), so a type
-error or a content file that doesn't match its schema fails the build. **A
-failed build leaves the live site serving the last good version** — the worst
-case is a stale site, never a broken one.
-
-### Two GitHub Pages gotchas the repo already handles
-
-- **`.nojekyll`** — GitHub Pages runs output through Jekyll by default, and
-  Jekyll skips any path starting with an underscore. That would silently drop
-  Astro's entire `_astro/` directory: all the CSS, JS and fonts. `public/.nojekyll`
-  is committed, and the workflow re-creates it as a safety net.
-- **`CNAME`** — the custom domain has to be in the published output or GitHub
-  unsets it on every deploy. `public/CNAME` is committed and the workflow fails
-  loudly if it ever stops landing in `dist/`.
-
----
-
-## 3. The custom domain
-
-`theleftoverspb.com`, configured in **Settings → Pages → Custom domain**.
-
-Serving from the root — rather than a `github.io/the-leftovers/` project path —
-is what keeps this simple: a project path would need a `base` set in Astro and
-every internal link and asset URL prefixed with it.
-
-DNS, at the registrar:
-
-| Type | Name | Value |
+| Layer | Local development (`npm run dev`) | Production (`npm run deploy:cloudflare`) |
 |---|---|---|
-| A | `@` | `185.199.108.153` |
-| A | `@` | `185.199.109.153` |
-| A | `@` | `185.199.110.153` |
-| A | `@` | `185.199.111.153` |
-| CNAME | `www` | `kyletaylored.github.io` |
+| Astro adapter | `@astrojs/node` (standalone) | `@astrojs/cloudflare` (Workers + Static Assets) |
+| CMS database | Local SQLite (`./data.db`) | Cloudflare D1 (`DB` → `the-leftovers-cms`) |
+| Media storage | Local disk (`./uploads`) | Cloudflare R2 (`MEDIA` → `the-leftovers-media`) |
+| Object & session cache | In-memory (`memoryCache()`) | Cloudflare KV (`CACHE`, `SESSION`) |
+| Admin authentication | Google Sign-In, Email Magic Link (console/Resend), Passkey | Google Sign-In + Email Magic Link (`EMAIL`), Passkey, or Cloudflare Access |
+| Security headers & CSP | `src/middleware.ts` | `src/middleware.ts` (SSR) + `public/_headers` (static assets) |
+| Alt-text enforcement | `src/plugins/require-media-alt.ts` | `src/plugins/require-media-alt.ts` |
 
-Then tick **Enforce HTTPS** once GitHub finishes provisioning the certificate
-(it can take up to an hour on a fresh domain).
+`astro.config.mjs` switches automatically when `DEPLOY_TARGET=cloudflare` (or
+when building inside Cloudflare Workers CI).
 
-### If the domain ever changes
+---
 
-One line, in `astro.config.mjs`:
+## 2. Local setup
 
-```js
-export const SITE = 'https://theleftoverspb.com';
+```bash
+npm install
+npx emdash secrets generate --write .env   # creates EMDASH_ENCRYPTION_KEY (see .env.example)
+npx emdash init                            # runs EmDash SQLite migrations on ./data.db
+npm run seed                               # seeds all 11 collections, 15 blocks, sections, widgets & 75 images
+npm run dev                                # http://localhost:4321 and http://localhost:4321/_emdash/admin
+npm run sync:studio                        # syncs custom Byline fields, native SEO & live taxonomy counts
 ```
 
-Canonical URLs, `sitemap.xml`, `robots.txt` and the Open Graph tags all derive
-from it, so nothing else needs touching. Update `public/CNAME` to match.
-
-### After launch
-
-Submit `https://theleftoverspb.com/sitemap-index.xml` in Google Search Console (step-by-step in [SEO.md](SEO.md)).
+Open `http://localhost:4321/_emdash/admin` to sign in with Google, request an
+email magic link (printed in the dev terminal unless `RESEND_API_KEY` is set),
+or use `http://localhost:4321/_emdash/api/auth/dev-bypass?redirect=/_emdash/admin`
+in local development.
 
 ---
 
-## 4. Pages CMS
+## 3. First-time Cloudflare Workers deployment
 
-1. Go to [app.pagescms.org](https://app.pagescms.org) and sign in with GitHub.
-2. Install the Pages CMS GitHub App on this repo.
-3. It reads `.pages.yml` from the repo root — no dashboard configuration, no
-   admin build to deploy. The config is under version control with everything
-   else.
+[`wrangler.jsonc`](../wrangler.jsonc) declares the Worker (`the-leftovers`), D1
+database (`DB`), R2 bucket (`MEDIA`), and KV namespaces (`CACHE`, `SESSION`).
+Wrangler v4 automatically provisions missing D1, R2, and KV resources on your
+first deploy:
 
-`.pages.yml` mirrors `src/content.config.ts`. **If you change a collection
-schema, change both**, or the CMS will happily write files that fail the build.
+1. **Authenticate Wrangler** with your Cloudflare account:
+   ```bash
+   npx wrangler login
+   ```
+2. **Set the encryption secret** on the Worker (used by EmDash to encrypt
+   tokens/secrets at rest):
+   ```bash
+   npx emdash secrets generate
+   npx wrangler secret put EMDASH_ENCRYPTION_KEY
+   ```
+3. **Build and deploy** the Worker + static assets:
+   ```bash
+   npm run deploy:cloudflare
+   ```
+   Wrangler provisions `the-leftovers-cms` (D1), `the-leftovers-media` (R2), and
+   the `CACHE` / `SESSION` KV namespaces, and writes their generated IDs into
+   `wrangler.jsonc`. Commit the updated `wrangler.jsonc` binding IDs.
+4. **Complete first-user admin setup & seed content:**
+   - Visit `https://<your-worker-subdomain>.workers.dev/_emdash/admin` (or
+     `https://theleftoverspb.com/_emdash/admin` once custom domain DNS is
+     attached) to register your admin passkey.
+   - Because `"emdash": { "seed": "seed/seed.json" }` is declared in
+     `package.json`, EmDash's Setup Wizard can apply the schema, menus, and
+     content directly, or you can push the full seed + 75 local media files
+     from your machine using an admin API token / CLI seed.
 
 ---
 
-## 5. Analytics (optional)
+## 4. Custom domain (`theleftoverspb.com`)
 
-Nothing is committed, deliberately. The footer tells visitors the site has no
-trackers and no cookies, and that's currently true.
+1. Move `theleftoverspb.com` DNS to Cloudflare (if not already there).
+2. In **Cloudflare Dashboard → Workers & Pages → `the-leftovers` → Settings →
+   Domains & Routes**, add **Custom Domains** for `theleftoverspb.com` and
+   redirect `www.theleftoverspb.com` → `https://theleftoverspb.com`.
+3. Disable the legacy GitHub Pages source (**GitHub repo → Settings → Pages →
+   Source: None**) so GitHub Pages and Cloudflare aren't both claiming the
+   domain.
 
-If you want numbers, use something cookieless (Cloudflare Web Analytics is free
-and needs no consent banner — PRD §4). **Anything that sets a cookie makes the
-footer copy a lie**, so change it in `src/data/site.yml` if that day comes.
+If the public domain ever changes, update `SITE` in `astro.config.mjs`.
 
 ---
 
-## 6. Third-party accounts
+## 4a. Automatic deploys (Workers Builds)
 
-**None are required.** The site is fully functional with zero third-party
-accounts, and every integration degrades to something honest rather than
-breaking. That's deliberate: the organisation is informal and hasn't picked
-long-term tools, so nothing here assumes a commitment.
+Pushes to `main` deploy through Cloudflare's **Workers Builds**, not GitHub
+Actions, so no Cloudflare API token is stored in this public repo. Pull
+requests are checked by `.github/workflows/ci.yml`, which builds the Worker
+without any credentials.
 
-| Service | What it would add | Without it (current state) |
-|---|---|---|
-| **Google Forms** | Pre-orders land in a Sheet automatically | The order form still works — it prices and formats the order and the buyer emails or pastes it. See [PREORDERS.md](PREORDERS.md) |
-| **Discord** | The free official server widget | *Not used right now.* With `social.discord` empty, all Discord UI is hidden |
-| **A mailing-list provider** | An actual list to join | The newsletter block points at the community channels instead of showing a form that posts nowhere |
-| **An Instagram widget** | A live photo grid | Community page shows a link-out card; the on-site slideshow covers photos |
-| **A print store** (Bonfire etc.) | Evergreen merch | `products` is empty and the shop shows drops only. Batch jersey drops don't need it |
+**`main` is protected** by a GitHub ruleset: changes go through a pull request,
+and the CI `Build` check must pass before it can merge. That matters because
+Workers Builds doesn't wait for GitHub CI. Repo admins can still override the
+check when merging a PR, but nobody can push to `main` directly.
 
-Fill any of them in via **Site settings** in the CMS as and when the team
-decides. No code changes needed for any except the Instagram widget, which
-needs its script origin allowlisted in `public/_headers`.
+**The Builds settings live in [`cloudflare-builds.json`](../cloudflare-builds.json)**:
+production branch, build and deploy commands, `NODE_VERSION`, watch paths,
+build caching, and Previews (off). Change them there, not in the dashboard,
+then sync with [`scripts/cf-builds.mjs`](../scripts/cf-builds.mjs):
 
-## Moving to Cloudflare Pages
+```bash
+export CLOUDFLARE_API_TOKEN=...   # user-owned token, see below
+node scripts/cf-builds.mjs plan   # what differs between the file and Cloudflare
+node scripts/cf-builds.mjs apply  # make Cloudflare match the file
+```
 
-The PRD recommends Cloudflare Pages (§4.1) and the config for it is already in
-the repo: `wrangler.toml`, `public/_headers` and `public/_redirects`. Those
-last two are **Cloudflare features that GitHub Pages ignores entirely**, which
-is the real cost of staying where we are:
+The token must be **user-owned** (My Profile → API Tokens, not an account
+token) with Workers Builds Configuration: Edit and Workers Scripts: Read. A
+read-only one is enough for `plan`. Keep it on your machine, never in GitHub.
 
-| | GitHub Pages (today) | Cloudflare Pages |
-|---|---|---|
-| Security headers + strict CSP (`_headers`) | **Not applied** | Applied |
-| Redirects (`_redirects`) | **Not applied** | Applied |
-| Per-PR preview deployments | No | Yes, automatic |
-| Edge functions, if ever needed | No | Available |
-| Cost | Free | Free |
+What the settings do:
 
-To switch:
+- **Watch paths** skip the build when a push only touches `docs/`, `README.md`,
+  `AGENTS.md`, `.github/`, `.claude/`, `.storybook/` or `*.stories.tsx`, since
+  none of those reach the Worker. A push of 20+ commits always builds.
+- **Previews are off.** A Preview would use the same D1, R2 and KV as the live
+  site, and EmDash updates its database schema on the first request after a
+  deploy, so a branch Preview could change live content. Turning them on needs
+  a staging D1, R2 and KV first.
 
-1. Cloudflare dashboard → **Workers & Pages** → **Create** → **Pages** →
-   **Connect to Git**, and pick this repo.
-2. Framework preset **Astro**, build command `npm run build`, output directory
-   `dist`, Node 20+.
-3. Move the domain's DNS to Cloudflare and add the custom domain in the Pages
-   project.
-4. Disable the GitHub Pages source (Settings → Pages → Source: None) so two
-   hosts aren't fighting over the same domain, and delete
-   `.github/workflows/deploy.yml`. Keep `ci.yml` building PRs.
+**First-time connection:** the Cloudflare GitHub app has to be installed once,
+which only the account owner can do. In **Workers & Pages → `the-leftovers` →
+Settings → Build → Connect**, pick the GitHub repository and `main`, accept the
+defaults, then run `plan` and `apply` above to set everything else.
 
-No application code changes. `_headers` and `_redirects` start working on the
-first deploy, which is the point.
+A failed build leaves the live site on the last good version. Build logs are
+under the Worker's **Deployments** tab, or `node scripts/cf-builds.mjs builds
+the-leftovers`. `npm run deploy:cloudflare` still deploys by hand from your
+machine.
+
+**Upgrading `emdash`:** EmDash migrates the D1 schema on the first request after
+a deploy, and rolling back the Worker doesn't undo that. Upgrade it in a PR of
+its own, and use D1 Time Travel (`npx wrangler d1 time-travel`) if you need the
+database back.
+---
+
+## 5. Passwordless Email & Google Sign-In for editors
+
+`astro.config.mjs` is pre-wired for **both** Google Sign-In and passwordless
+Email Magic Links (no GitHub account, no passwords, and no Windows Hello /
+device-bound passkey requirement):
+
+### Option A — Native EmDash Google OAuth + Cloudflare Email Magic Links (enabled by default, \$0)
+
+1. **Google Sign-In (`google()`):**
+   - In [Google Cloud Console → Credentials](https://console.cloud.google.com/apis/credentials),
+     create an **OAuth 2.0 Client ID** (Web application) with Authorized
+     redirect URIs:
+     - `http://localhost:4321/_emdash/api/auth/oauth/google/callback`
+     - `https://theleftoverspb.com/_emdash/api/auth/oauth/google/callback`
+   - Store the credentials locally in `.env` (see `.env.example`) and on
+     Cloudflare Workers:
+     ```bash
+     npx wrangler secret put GOOGLE_CLIENT_ID
+     npx wrangler secret put GOOGLE_CLIENT_SECRET
+     npx wrangler secret put DISCORD_CLIENT_ID
+     npx wrangler secret put DISCORD_CLIENT_SECRET
+     ```
+   - Discord Sign-In (`src/auth/discord.ts`) uses callback URI
+     `https://theleftoverspb.com/_emdash/api/auth/discord/callback` (and
+     `http://localhost:4321/_emdash/api/auth/discord/callback` locally).
+2. **Email Magic Links & Invites (`cloudflareEmail()`):**
+   - `wrangler.jsonc` declares `"send_email": [{ "name": "EMAIL" }]` and
+     `astro.config.mjs` registers `cloudflareEmail({ from: "noreply@theleftoverspb.com" })`.
+   - Once Email Sending is enabled on `theleftoverspb.com` in the Cloudflare
+     dashboard, editors can enter their email on `/_emdash/admin/login` to
+     receive a one-click sign-in link, and invites sent from **Admin → Users**
+     arrive directly in their inbox.
+   - In local dev (`npm run dev`), `src/plugins/local-dev-email.ts` prints
+     magic-link and invite URLs straight to the terminal (or sends real email
+     if `RESEND_API_KEY` is set in `.env`).
+
+### Option B — Cloudflare Zero Trust Access (optional edge gate, \$0 up to 50 users)
+
+If you prefer zero Google OAuth secret management, create a Self-Hosted Access
+Application in Cloudflare Zero Trust for `theleftoverspb.com/_emdash/admin*`
+with **One-time PIN (Email)** + **Google**, and set `CF_ACCESS_TEAM_DOMAIN` and
+`CF_ACCESS_AUDIENCE`. `astro.config.mjs` automatically switches to
+`access({ teamDomain, audienceEnvVar: "CF_ACCESS_AUDIENCE" })` when
+`CF_ACCESS_TEAM_DOMAIN` is present.
+
+---
+
+## 6. Third-party integrations (unchanged)
+
+Forms, analytics, and merch remain decoupled from the CMS database:
+
+- **Google Forms** receives `/preorder/[slug]` orders (and `/join` when
+  `join.appUrl` is cleared).
+- **Player Platform** (`app.theleftoverspb.com`) handles player accounts, squad
+  placement, and encrypted APPA Private ID Tags.
+- **Google Tag Manager & Datadog RUM** remain strictly opt-in behind
+  `CookieConsent` (`src/components/CookieConsent.tsx`).

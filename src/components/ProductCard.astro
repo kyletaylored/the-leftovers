@@ -6,15 +6,15 @@
  * recurring cost. The card's job is to make the drop look official and hand
  * the visitor off.
  */
-import { Image } from 'astro:assets';
-import type { CollectionEntry } from 'astro:content';
+import MediaImage from './MediaImage.astro';
+import type { ProductEntry } from '@/lib/cms';
 import Button from './Button.astro';
 import MascotMark from './brand/MascotMark.astro';
 import { resolveImage } from '@/lib/images';
 import { money, fullDate } from '@/lib/format';
 
 interface Props {
-  product: CollectionEntry<'products'>;
+  product: ProductEntry;
   as?: 'h2' | 'h3';
   class?: string;
 }
@@ -40,7 +40,7 @@ const soldOut = status === 'sold-out';
   <div class="relative aspect-square overflow-hidden bg-ink-900">
     {
       imageAsset ? (
-        <Image
+        <MediaImage
           src={imageAsset}
           alt={imageAlt}
           widths={[300, 480, 720]}

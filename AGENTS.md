@@ -11,9 +11,10 @@ If there is no `.codegraph/` directory, skip CodeGraph entirely — indexing is 
 
 # The Leftovers website: agent instructions
 
-The site for a community-run paintball team. It's a static Astro 7 site with
-Tailwind v4, a few React 19 islands, content collections edited through Pages
-CMS, and deploys to GitHub Pages on every push to `main`. Live at
+The site for a community-run paintball team. It's an Astro SSR site powered by
+**EmDash CMS** with Tailwind v4, a few React 19 islands, visual block-built
+landing pages, and deploys to **Cloudflare Workers** (D1 + R2 + KV; local dev
+uses `@astrojs/node` + SQLite + `./uploads`). Live at
 https://theleftoverspb.com. The repo is **public**.
 
 ## Read first
@@ -25,9 +26,9 @@ https://theleftoverspb.com. The repo is **public**.
    comments and docs point here.
 3. **[`docs/PRD-CONFORMANCE.md`](docs/PRD-CONFORMANCE.md)**: every deliberate
    deviation from the PRD and its reason. If the code and the PRD disagree,
-   check this file before "fixing" anything. React instead of Svelte, GitHub
-   Pages instead of Cloudflare, the `/team` merge and no Discord are all
-   intentional.
+   check this file before "fixing" anything. React instead of Svelte, EmDash
+   CMS on Cloudflare Workers instead of Pages CMS on GitHub Pages, the `/team`
+   merge and no Discord are all intentional.
 4. **[`docs/COMPONENTS.md`](docs/COMPONENTS.md)** before building or
    changing a page: rules, page recipes, classes and every component's
    options in ~4k tokens. Read it instead of `src/pages/design.astro` or the
@@ -41,24 +42,26 @@ https://theleftoverspb.com. The repo is **public**.
 
 Don't break these without the owner explicitly deciding to:
 
-- **No backend, database, accounts or self-hosted checkout on this site.** (The
-  player platform is a separate app: see below.) Dynamic needs go
-  to a free third party: forms go to Google Forms, the mailing list goes to its
-  provider, and the store is an external link.
+- **No player accounts, roster backend or self-hosted checkout on this site.**
+  EmDash CMS (`/_emdash/admin`) manages editorial content only. Player accounts
+  and squad placement live in the separate `platform/` app; forms go to Google
+  Forms, the mailing list goes to its provider, and the evergreen store is an
+  external link.
 - **Analytics is opt-in (EU / GDPR compliant).** Google Tag Manager (`site.gtmId`)
   runs behind `CookieConsent` using Google Consent Mode v2 (`analytics_storage`
   defaults to `'denied'` and `gtm.js` only loads after the visitor clicks
   **Accept analytics**). Any new cookie-setting script must likewise be gated
   by consent and disclosed in `/privacy`.
-- **Strict CSP** (`public/_headers`): `img-src 'self' data:` and
-  `font-src 'self'`. Images and fonts must be local, and any third-party
-  embed needs its origin allowlisted there.
-- **Images live in `src/assets/img/`** and go through `<Image>`/`getImage`.
-  `public/` is for files that must keep a fixed URL (texture tiles, OG card,
-  CNAME) and for video (`public/video/`: `<video>` can't go through Astro).
-- **Every image field in a collection has a required `alt`** in both
-  `src/content.config.ts` and `.pages.yml`. Keep the two in sync whenever you
-  add or change a field.
+- **Strict CSP** (`src/middleware.ts` for SSR routes and `public/_headers` for
+  static assets): `img-src 'self' data:` and `font-src 'self'`. Images and fonts
+  must be served from the site's origin, and any third-party embed needs its
+  origin allowlisted in both places.
+- **Brand/motif assets live in `src/assets/img/`** and editorial photography
+  lives in the EmDash Media Library (R2 in production, `./uploads` locally),
+  both rendered through `MediaImage.astro`. `public/` is for files that must
+  keep a fixed URL (texture tiles, OG card, CNAME) and for video (`public/video/`).
+- **Every published image must have `alt` text**, enforced automatically on
+  publish/schedule by `src/plugins/require-media-alt.ts`.
 - **Never store derived values in content.** Rates, records, totals and
   upcoming/past are computed in `src/lib/`. Content holds only what a human
   observed.
@@ -80,7 +83,7 @@ git repo, ignored here so it can share this design system. Its design doc is
 `platform/docs/DESIGN.md`. This repo doesn't depend on it, and a clone without
 it builds normally.
 
-- This site stays static. The hard constraints above still apply here.
+- The public site holds editorial content only; player accounts stay in `platform/`.
 - The app imports tokens, `src/lib/` data files and React components from this
   repo. Astro components can't render in it.
 - New reusable React components come back here and follow the normal component
@@ -92,12 +95,13 @@ it builds normally.
 
 ## Content vs code
 
-Content (players, events, results, preorders, pages, `src/data/site.yml`) is
-the team's, edited through Pages CMS. Those edits arrive as commits on `main`,
-so **pull before you push**. Much of the content is currently placeholder
-(see HANDOFF §2). Don't invent real-looking content: no fake sponsors,
-results or photos. Use `MascotCallout` empty states or `ImagePlaceholder`
-instead.
+Content (landing pages, posts, events, galleries, team, FAQs, preorders,
+products, sponsors, pages, menus, and site settings) is edited by the team in
+**EmDash Admin Studio** (`/_emdash/admin`) and stored in D1 + R2 (locally
+`./data.db` + `./uploads`, seeded from `seed/seed.json`). Much of the content
+is currently placeholder (see HANDOFF §2). Don't invent real-looking content:
+no fake sponsors, results or photos. Use `MascotCallout` empty states or
+`ImagePlaceholder` instead.
 
 ## Design system
 
@@ -222,8 +226,9 @@ Docs that drift are worse than no docs. In the same change:
     commit them to the repo.
   - **Keep screenshots outside the repo** (a temp/scratch folder) and **delete
     them once they're posted**: the copy on GitHub is the record.
-- **Pull before pushing.** Pages CMS commits arrive on `main`, so always
-  `git pull --rebase origin main` before pushing or merging. A push/merge to
-  `main` deploys to production.
+- **`main` takes pull requests only.** A ruleset blocks direct pushes and
+  needs the CI `Build` check to pass before merging. A merge to `main` deploys
+  to production through Workers Builds (`docs/DEPLOY.md` §4a), so
+  `git pull --rebase origin main` before pushing a branch.
 - **Commits are SSH-signed.** If signing fails, the SSH agent is locked: ask
   the owner to unlock it, and never disable signing.

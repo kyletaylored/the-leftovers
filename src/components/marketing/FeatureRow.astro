@@ -15,7 +15,8 @@
  * rounded handset outline, `browser` under a window bar with `frameLabel` (an
  * address) in it. The default, `none`, is the cropped 16:9 photo it always was.
  */
-import { Image } from 'astro:assets';
+import MediaImage from '@/components/MediaImage.astro';
+import type { MediaSource } from '@/lib/images';
 import Button from '@/components/Button.astro';
 
 interface Props {
@@ -24,7 +25,7 @@ interface Props {
   body: string;
   ctaLabel?: string;
   ctaHref?: string;
-  image?: ImageMetadata;
+  image?: MediaSource;
   imageAlt?: string;
   reverse?: boolean;
   frame?: 'none' | 'phone' | 'browser';
@@ -61,7 +62,7 @@ const {
     {
       image && frame === 'phone' ? (
         <div class="mx-auto w-full max-w-[17rem] rounded-[2.25rem] border border-ink-600 bg-ink-800 p-2 shadow-2xl shadow-black/50">
-          <Image
+          <MediaImage
             src={image}
             alt={imageAlt}
             widths={[300, 560, 780]}
@@ -83,7 +84,7 @@ const {
               </span>
             )}
           </div>
-          <Image
+          <MediaImage
             src={image}
             alt={imageAlt}
             widths={[640, 960, 1440, 1920]}
@@ -94,7 +95,7 @@ const {
           />
         </div>
       ) : image ? (
-        <Image
+        <MediaImage
           src={image}
           alt={imageAlt}
           widths={[400, 640, 960]}
