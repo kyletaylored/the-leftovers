@@ -5,11 +5,16 @@ tools, and you can't break the site by typing in the wrong box** — drafts stay
 private until you click **Publish**, and missing image descriptions are caught
 automatically before anything goes live.
 
-Everything below happens in **EmDash Admin Studio** at
-**`https://theleftoverspb.com/_emdash/admin`** (or
-`http://localhost:4321/_emdash/admin` when running locally). Sign in with
-**Google**, an **Email sign-in link**, or a **Passkey**, and you'll see your
-content in the sidebar: **Landing pages**, **Blog posts**, **Page copy**,
+Everything below happens in **EmDash Admin Studio**. To get there, go to
+**`theleftoverspb.com/admin`**, or click **Admin login** at the very bottom of
+any page. (Its full address is `https://theleftoverspb.com/_emdash/admin`, and
+`http://localhost:4321/_emdash/admin` when running locally.)
+
+Sign in with **Google**, **Discord**, an **Email sign-in link**, or a
+**Passkey**. Anyone can see the sign-in screen, but only people who've been
+invited can get in: an admin invites new editors from **Users** in the
+sidebar. Once you're in, the sidebar lists your content: **Landing pages**,
+**Blog posts**, **Page copy**,
 **Events**, **Photo galleries**, **Videos**, **FAQs**, **Pre-order drops**,
 **Shop items**, **Sponsors**, **Team & Site Config**, plus **Bylines**,
 **Taxonomies**, **Sections**, **Widgets**, **Menus**, and **Media**.

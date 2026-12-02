@@ -2,7 +2,9 @@
 /**
  * Footer — site-wide close: brand note (`footer-about` widget area), footer nav
  * (`footer-links` widget area), socials and email, legal links (Privacy, Terms,
- * Credits), the cookie-settings re-opener, and the site credit.
+ * Credits), the cookie-settings re-opener, the site credit, and the "Admin
+ * login" link for editors (to /admin, which redirects to EmDash Admin Studio).
+ * It's `nofollow` so search engines don't bother with a sign-in page.
  *
  * The Vecteezy cloud attribution the licence requires lives on /credits, and
  * the Credits link in the legal row is what keeps it reachable from every
@@ -158,16 +160,25 @@ const year = new Date().getFullYear();
           }
         </nav>
       </div>
-      <p>
-        Website designed and created by{' '}
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <p>
+          Website designed and created by{' '}
+          <a
+            href="https://kyletaylored.com"
+            rel="noopener"
+            class="underline decoration-ink-600 underline-offset-2 transition-colors hover:text-gold-300"
+          >
+            Kyle Taylor
+          </a>
+        </p>
         <a
-          href="https://kyletaylored.com"
-          rel="noopener"
+          href="/admin"
+          rel="nofollow"
           class="underline decoration-ink-600 underline-offset-2 transition-colors hover:text-gold-300"
         >
-          Kyle Taylor
+          Admin login
         </a>
-      </p>
+      </div>
     </div>
   </div>
 
