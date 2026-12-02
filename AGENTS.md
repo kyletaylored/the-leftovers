@@ -226,8 +226,9 @@ Docs that drift are worse than no docs. In the same change:
     commit them to the repo.
   - **Keep screenshots outside the repo** (a temp/scratch folder) and **delete
     them once they're posted**: the copy on GitHub is the record.
-- **Pull before pushing.** Pages CMS commits arrive on `main`, so always
-  `git pull --rebase origin main` before pushing or merging. A push/merge to
-  `main` deploys to production.
+- **`main` takes pull requests only.** A ruleset blocks direct pushes and
+  needs the CI `Build` check to pass before merging. A merge to `main` deploys
+  to production through Workers Builds (`docs/DEPLOY.md` §4a), so
+  `git pull --rebase origin main` before pushing a branch.
 - **Commits are SSH-signed.** If signing fails, the SSH agent is locked: ask
   the owner to unlock it, and never disable signing.

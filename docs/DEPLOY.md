@@ -94,28 +94,53 @@ If the public domain ever changes, update `SITE` in `astro.config.mjs`.
 
 Pushes to `main` deploy through Cloudflare's **Workers Builds**, not GitHub
 Actions, so no Cloudflare API token is stored in this public repo. Pull
-requests are still checked by `.github/workflows/ci.yml`, which builds the
-Worker without any credentials.
+requests are checked by `.github/workflows/ci.yml`, which builds the Worker
+without any credentials.
 
-One-time setup in **Cloudflare Dashboard → Workers & Pages → `the-leftovers` →
-Settings → Build**:
+**`main` is protected** by a GitHub ruleset: changes go through a pull request,
+and the CI `Build` check must pass before it can merge. That matters because
+Workers Builds doesn't wait for GitHub CI. Repo admins can still override the
+check when merging a PR, but nobody can push to `main` directly.
 
-1. **Connect** the GitHub repository (this installs Cloudflare's GitHub app on
-   it).
-2. **Production branch:** `main`.
-3. **Build command:** `npm run build:cloudflare`.
-4. **Deploy command:** `npx wrangler deploy` (the default).
-5. **Build variable:** `NODE_VERSION=24`. The build runs a `.ts` script
-   directly with `node`, which needs a recent Node.
-6. **Builds for non-production branches: off.** A preview version uses the same
-   D1, R2 and KV bindings as the live site, so it would read and write real
-   content.
+**The Builds settings live in [`cloudflare-builds.json`](../cloudflare-builds.json)**:
+production branch, build and deploy commands, `NODE_VERSION`, watch paths,
+build caching, and Previews (off). Change them there, not in the dashboard,
+then sync with [`scripts/cf-builds.mjs`](../scripts/cf-builds.mjs):
 
-Workers Builds doesn't wait for GitHub CI, so merge only once `ci.yml` passes.
+```bash
+export CLOUDFLARE_API_TOKEN=...   # user-owned token, see below
+node scripts/cf-builds.mjs plan   # what differs between the file and Cloudflare
+node scripts/cf-builds.mjs apply  # make Cloudflare match the file
+```
+
+The token must be **user-owned** (My Profile → API Tokens, not an account
+token) with Workers Builds Configuration: Edit and Workers Scripts: Read. A
+read-only one is enough for `plan`. Keep it on your machine, never in GitHub.
+
+What the settings do:
+
+- **Watch paths** skip the build when a push only touches `docs/`, `README.md`,
+  `AGENTS.md`, `.github/`, `.claude/`, `.storybook/` or `*.stories.tsx`, since
+  none of those reach the Worker. A push of 20+ commits always builds.
+- **Previews are off.** A Preview would use the same D1, R2 and KV as the live
+  site, and EmDash updates its database schema on the first request after a
+  deploy, so a branch Preview could change live content. Turning them on needs
+  a staging D1, R2 and KV first.
+
+**First-time connection:** the Cloudflare GitHub app has to be installed once,
+which only the account owner can do. In **Workers & Pages → `the-leftovers` →
+Settings → Build → Connect**, pick the GitHub repository and `main`, accept the
+defaults, then run `plan` and `apply` above to set everything else.
+
 A failed build leaves the live site on the last good version. Build logs are
-under the Worker's **Deployments** tab. `npm run deploy:cloudflare` still works
-for a manual deploy from your machine.
+under the Worker's **Deployments** tab, or `node scripts/cf-builds.mjs builds
+the-leftovers`. `npm run deploy:cloudflare` still deploys by hand from your
+machine.
 
+**Upgrading `emdash`:** EmDash migrates the D1 schema on the first request after
+a deploy, and rolling back the Worker doesn't undo that. Upgrade it in a PR of
+its own, and use D1 Time Travel (`npx wrangler d1 time-travel`) if you need the
+database back.
 ---
 
 ## 5. Passwordless Email & Google Sign-In for editors

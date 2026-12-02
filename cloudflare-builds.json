@@ -1,0 +1,27 @@
+{
+  "repository": "kyletaylored/the-leftovers",
+  "accountId": "f501408654d6b217db364a1ae8e29da1",
+  "workers": {
+    "the-leftovers": {
+      "productionBranch": "main",
+      "production": {
+        "rootDirectory": "/",
+        "buildCommand": "npm run build:cloudflare",
+        "deployCommand": "npx wrangler deploy",
+        "pathIncludes": ["*"],
+        "pathExcludes": [
+          "docs/*",
+          "README.md",
+          "AGENTS.md",
+          ".github/*",
+          ".claude/*",
+          ".storybook/*",
+          "*.stories.tsx"
+        ],
+        "buildCaching": true,
+        "vars": { "NODE_VERSION": "26" }
+      },
+      "previews": false
+    }
+  }
+}

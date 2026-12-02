@@ -282,8 +282,8 @@ npm run og               # after npm run build: screenshot /design/og-card into 
   last good version. Pull requests are checked by `.github/workflows/ci.yml`.
 - **Content edits don't touch the repo.** EmDash saves them to D1 and R2 and
   they're live on publish, with no build.
-- Commit straight to `main` (that's this repo's history), or use a PR if the
-  owner asks.
+- **`main` takes pull requests only.** A ruleset blocks direct pushes and
+  needs the CI `Build` check to pass before merging.
 - **Known build noise:** "collection products is empty"
   warnings, and two `FormEvent` deprecation hints. All expected.
 - `_reference/` (gitignored, local only) holds the full-resolution originals.
