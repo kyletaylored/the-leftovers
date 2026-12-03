@@ -62,6 +62,18 @@ export async function getAllPageCopy(): Promise<PageCopyEntry[]> {
   return entries.map((e) => mapPageCopy(e));
 }
 
+/**
+ * Every Page copy entry, with its SEO settings. EmDash leaves SEO ("Hide from
+ * search engines", the meta description) out of collection listings and only
+ * loads it when one entry is fetched, so each entry is fetched on its own. Use
+ * this instead of getAllPageCopy() whenever `seo` matters.
+ */
+export async function getAllPageCopyWithSeo(): Promise<PageCopyEntry[]> {
+  const listed = await getAllPageCopy();
+  const full = await Promise.all(listed.map((p) => getPageCopy(p.id)));
+  return full.filter((p): p is PageCopyEntry => Boolean(p));
+}
+
 function mapPageCopy(raw: any): PageCopyEntry {
   const d = (raw.data ?? {}) as Record<string, any>;
   const heroImages = Array.isArray(d.hero_images)
@@ -537,6 +549,13 @@ function mapPreorder(raw: any): PreorderEntry {
 export async function getPreorders(): Promise<PreorderEntry[]> {
   const { entries } = await getEmDashCollection('preorders', { limit: 50 });
   return entries.map((e) => mapPreorder(e));
+}
+
+/** getPreorders(), with each entry's SEO settings (see getAllPageCopyWithSeo). */
+export async function getPreordersWithSeo(): Promise<PreorderEntry[]> {
+  const listed = await getPreorders();
+  const full = await Promise.all(listed.map((p) => getPreorderBySlug(p.id)));
+  return full.filter((p): p is PreorderEntry => Boolean(p));
 }
 
 export async function getPreorderBySlug(slug: string): Promise<PreorderEntry | undefined> {

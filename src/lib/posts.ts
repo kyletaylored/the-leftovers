@@ -164,6 +164,17 @@ export async function getPosts(): Promise<PostEntry[]> {
   return entries.map(mapPostEntry).sort(newestFirst);
 }
 
+/**
+ * Published posts with their SEO settings, newest first. EmDash leaves SEO out
+ * of collection listings, so each post is fetched on its own. Use this
+ * instead of getPosts() whenever `seo` matters (the sitemap, RSS, llms.txt).
+ */
+export async function getPostsWithSeo(): Promise<PostEntry[]> {
+  const listed = await getPosts();
+  const full = await Promise.all(listed.map((p) => getPostBySlug(p.id).then((r) => r.post)));
+  return full.filter((p): p is PostEntry => Boolean(p));
+}
+
 export async function getDraftPosts(): Promise<PostEntry[]> {
   const { entries } = await getEmDashCollection('posts', {
     status: 'draft',

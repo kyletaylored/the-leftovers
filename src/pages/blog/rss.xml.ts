@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { categoryById, getPosts, postHref } from '@/lib/posts';
+import { categoryById, getPostsWithSeo, postHref } from '@/lib/posts';
 import { getSite } from '@/lib/settings';
 
 const escape = (s: string) =>
@@ -8,7 +8,7 @@ const escape = (s: string) =>
 export const GET: APIRoute = async ({ site: origin }) => {
   const site = await getSite();
   const url = (path: string) => new URL(path, origin).href;
-  const posts = (await getPosts()).filter((p) => !p.data.seo.noindex).slice(0, 30);
+  const posts = (await getPostsWithSeo()).filter((p) => !p.data.seo.noindex).slice(0, 30);
 
   const items = posts.map((post) => {
     const link = url(postHref(post.id));

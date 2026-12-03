@@ -27,9 +27,9 @@
  * if it's hidden), or it won't be in the sitemap.
  */
 import { getEmDashCollection } from 'emdash';
-import { getLandingPage, getPageCopy, getPreorderBySlug, getPreorders } from './cms';
+import { getLandingPage, getPageCopy, getPreordersWithSeo } from './cms';
 import { POST_CATEGORIES, categoryHref } from './post-categories';
-import { getPostBySlug, getPosts, postHref } from './posts';
+import { getPostsWithSeo, postHref } from './posts';
 
 /** Hand-built pages, with the Page copy entry whose SEO settings they use. */
 const STATIC_PAGES: Array<{ path: string; copy?: string }> = [
@@ -61,26 +61,20 @@ export interface SitemapUrl {
 }
 
 export async function sitemapUrls(): Promise<SitemapUrl[]> {
-  const [home, pageCopy, landingRes, posts, preorders] = await Promise.all([
+  const [home, blogCopy, pageCopy, landingRes, posts, preorders] = await Promise.all([
     getLandingPage('home'),
+    getPageCopy('blog'),
     Promise.all(STATIC_PAGES.map((p) => (p.copy ? getPageCopy(p.copy) : undefined))),
     getEmDashCollection('landing', { status: 'published', limit: 200 } as any),
-    getPosts(),
-    getPreorders(),
+    getPostsWithSeo(),
+    getPreordersWithSeo(),
   ]);
-  const [blogCopy, landings, fullPosts, fullPreorders] = await Promise.all([
-    getPageCopy('blog'),
-    Promise.all(
-      landingRes.entries
-        .map((e) => String(e.id))
-        .filter((slug) => slug !== 'home' && !RESERVED.has(slug))
-        .map((slug) => getLandingPage(slug).then((page) => ({ slug, page })))
-    ),
-    Promise.all(posts.map((p) => getPostBySlug(p.id).then((r) => r.post))),
-    Promise.all(
-      preorders.filter((p) => p.data.status !== 'draft').map((p) => getPreorderBySlug(p.id))
-    ),
-  ]);
+  const landings = await Promise.all(
+    landingRes.entries
+      .map((e) => String(e.id))
+      .filter((slug) => slug !== 'home' && !RESERVED.has(slug))
+      .map((slug) => getLandingPage(slug).then((page) => ({ slug, page })))
+  );
 
   const urls: SitemapUrl[] = [];
 
@@ -96,8 +90,8 @@ export async function sitemapUrls(): Promise<SitemapUrl[]> {
       if (posts.some((p) => p.data.category === category.id)) urls.push({ path: categoryHref(category.id) });
     }
   }
-  for (const post of fullPosts) {
-    if (post && !post.data.seo.noindex) {
+  for (const post of posts) {
+    if (!post.data.seo.noindex) {
       urls.push({ path: postHref(post.id), lastmod: post.data.updatedDate ?? post.data.publishDate });
     }
   }
@@ -106,8 +100,8 @@ export async function sitemapUrls(): Promise<SitemapUrl[]> {
     if (page && !page.isPreview && !page.data.seo.noindex) urls.push({ path: `/${slug}` });
   }
 
-  for (const preorder of fullPreorders) {
-    if (preorder && !preorder.data.seo.noindex) urls.push({ path: `/preorder/${preorder.id}` });
+  for (const preorder of preorders) {
+    if (preorder.data.status !== 'draft' && !preorder.data.seo.noindex) urls.push({ path: `/preorder/${preorder.id}` });
   }
 
   return urls;

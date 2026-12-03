@@ -1,21 +1,28 @@
 import type { APIRoute } from 'astro';
-import { getAllPageCopy, getFaqs, getPreorders } from '@/lib/cms';
+import { getAllPageCopyWithSeo, getFaqs, getPreordersWithSeo } from '@/lib/cms';
 import { getSite } from '@/lib/settings';
-import { getPosts, postHref } from '@/lib/posts';
+import { getPostsWithSeo, postHref } from '@/lib/posts';
 
+/**
+ * /llms.txt: a Markdown map of the site for AI assistants (llmstxt.org). It
+ * lists the same pages the sitemap does: anything hidden from search engines,
+ * in the admin or in code, stays out.
+ */
 const SECONDARY = new Set(['privacy', 'terms']);
+/** Page copy entries whose page is always noindex in code. */
+const ALWAYS_HIDDEN = new Set(['search']);
 
 export const GET: APIRoute = async ({ site: origin }) => {
   const [site, allPages, posts, allPreorders] = await Promise.all([
     getSite(),
-    getAllPageCopy(),
-    getPosts(),
-    getPreorders(),
+    getAllPageCopyWithSeo(),
+    getPostsWithSeo(),
+    getPreordersWithSeo(),
   ]);
 
   const url = (path: string) => new URL(path, origin).href;
   const pages = allPages
-    .filter((p) => !p.data.seo.noindex)
+    .filter((p) => !p.data.seo.noindex && !ALWAYS_HIDDEN.has(p.id))
     .sort((a, b) => a.id.localeCompare(b.id));
   const line = (title: string, path: string, about?: string) =>
     `- [${title}](${url(path)})${about ? `: ${about.replace(/\s+/g, ' ').trim()}` : ''}`;

@@ -726,3 +726,6 @@ development running on `@astrojs/node` + SQLite `./data.db` + `./uploads`):
   same `noindex` settings the pages use; `/sitemap-index.xml` serves the same
   file for anything that still has the old address. The trade-off: hand-built
   pages are listed by name there, so a new page in `src/pages` needs a line.
+  The same fix applies to `/llms.txt` and `/blog/rss.xml`: EmDash leaves SEO
+  settings out of collection listings, so both had been listing pages hidden
+  from search. They now use the `*WithSeo()` helpers in `src/lib/`.
