@@ -717,3 +717,15 @@ development running on `@astrojs/node` + SQLite `./data.db` + `./uploads`):
   Workers Builds instead of a GitHub Actions workflow, so no Cloudflare API
   token is stored in this public repo. `.github/workflows/ci.yml` still builds
   every pull request.
+- **3 Dec 2026, sitemap (§10.3):** `@astrojs/sitemap` and
+  `integrations/sitemap-noindex.mjs` only work on a static build, so the
+  migration left the site on EmDash's built-in sitemap. That one listed `/home`
+  instead of `/`, one `/events` per event, and none of the hand-built pages,
+  while robots.txt still pointed at a `/sitemap-index.xml` that returned 404.
+  `/sitemap.xml` is now generated on request by `src/lib/sitemap.ts` from the
+  same `noindex` settings the pages use; `/sitemap-index.xml` serves the same
+  file for anything that still has the old address. The trade-off: hand-built
+  pages are listed by name there, so a new page in `src/pages` needs a line.
+  The same fix applies to `/llms.txt` and `/blog/rss.xml`: EmDash leaves SEO
+  settings out of collection listings, so both had been listing pages hidden
+  from search. They now use the `*WithSeo()` helpers in `src/lib/`.

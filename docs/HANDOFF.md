@@ -1,7 +1,7 @@
 # Handoff: The Leftovers website
 
 **Start here** if you're picking this project up, whether you're a person or an
-agent. It covers what the site is, what state it's in (as of **30 Nov 2026**),
+agent. It covers what the site is, what state it's in (as of **3 Dec 2026**),
 how to work on it without breaking its rules, and what's left to do. Everything
 else in `docs/` goes deeper on one topic.
 
@@ -325,7 +325,7 @@ inline-styled HTML into the repo.
 ### Needs the team (decisions or content, not code)
 
 - **Finish the Search Console setup.** It's connected (its structured-data
-   notices are arriving). Confirm `/sitemap-index.xml` is submitted, then
+   notices are arriving). Submit `/sitemap.xml` (it replaced `/sitemap-index.xml`, which still works), then
    import into Bing Webmaster Tools. Steps in
    [SEO.md](SEO.md#connecting-google-search-console-one-off-by-the-owner).
    After a structured-data fix goes live, use **Validate fix** on the issue:

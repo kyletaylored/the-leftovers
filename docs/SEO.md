@@ -1,19 +1,18 @@
 # Search, sitemaps and AI crawlers
 
 How the site tells Google, Bing and AI assistants what to read, and how to
-connect it to Google Search Console. Nothing here needs a backend: every file
-below is generated at build time from the content.
+connect it to Google Search Console. Each of these is generated on request
+from the live EmDash content, so a publish shows up without a rebuild.
 
-## What the build publishes
+## What the site publishes
 
 | URL | What it is | Source |
 |---|---|---|
-| `/sitemap-index.xml` → `/sitemap-0.xml` | Every page search engines may list | `@astrojs/sitemap` + `integrations/sitemap-noindex.mjs` |
+| `/sitemap.xml` | Every page search engines may list. The old address, `/sitemap-index.xml`, serves the same file | `src/lib/sitemap.ts` |
 | `/robots.txt` | Crawl rules, AI-crawler policy, sitemap location | `src/pages/robots.txt.ts` |
 | `/llms.txt` | A Markdown map of the site for AI assistants ([llmstxt.org](https://llmstxt.org)) | `src/pages/llms.txt.ts` |
 | `<meta name="robots">` | `noindex, follow` on hidden pages | `src/components/Seo.astro` |
 | `/blog/rss.xml` | RSS feed of published blog posts (titles and summaries) | `src/pages/blog/rss.xml.ts` |
-| `/pagefind/` | The on-site search index `/search` reads (not for crawlers) | `pagefind --site dist`, after `astro build` |
 
 Every page also carries a canonical URL, Open Graph and Twitter tags, a
 `<link rel="sitemap">`, and JSON-LD (`SportsTeam` on every page, `WebSite` on
@@ -34,16 +33,18 @@ One switch: **Hide from search engines** (`seo.noindex`) on a Page copy or
 Pre-order drop entry in the CMS. Ticking it:
 
 1. adds `<meta name="robots" content="noindex, follow">` to the page,
-2. removes it from the sitemap (the integration reads the built HTML and
-   drops every page whose robots tag says `noindex`), and
+2. removes it from the sitemap, and
 3. leaves it out of `/llms.txt`.
 
 The page still works for anyone with the link. Events, Shop and
 Community are hidden this way right now (Nov 2026), in their content files.
 
-Code-only pages (`/design`, `/404`, the `/about` `/roster` `/stats` redirect
-stubs) set `noindex` in code, and the sitemap drops them by the same rule.
-There is no separate exclusion list to keep in sync.
+Code-only pages (`/design`, `/404`, `/search`, the `/about` `/news`
+`/roster` `/stats` redirect stubs) set `noindex` in code and are never in the
+sitemap. `src/lib/sitemap.ts` lists the hand-built pages by name, so **a new
+page under `src/pages` needs a line there** (in `STATIC_PAGES`, or in
+`RESERVED` if it's hidden). Landing pages, blog posts, categories and
+pre-orders are picked up from EmDash on their own.
 
 **Why hidden pages are not `Disallow`ed in robots.txt:** a crawler that isn't
 allowed to fetch a page never sees its `noindex` tag, and Google can still
@@ -79,7 +80,7 @@ robots.txt is a request that reputable crawlers follow, not access control.
      `content="…"` value into Site settings → Google Search Console
      verification code. The site emits the meta tag on every page.
 4. In the property, open **Sitemaps** and submit
-   `https://theleftoverspb.com/sitemap-index.xml`. Status should go to
+   `https://theleftoverspb.com/sitemap.xml`. Status should go to
    "Success" within a day. Search Console re-reads it on its own after that,
    so there's no need to resubmit after each deploy.
 5. Optional: **URL Inspection** → paste the homepage → **Request indexing**
