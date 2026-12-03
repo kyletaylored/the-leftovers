@@ -9,7 +9,7 @@ import { getSite } from '@/lib/settings';
  * Deliberately NO `Disallow` for hidden pages: a crawler that may not fetch
  * a page never sees its `noindex` tag, and Google can still list the bare
  * URL from links elsewhere. Hidden pages are handled by the robots meta tag
- * plus their absence from the sitemap (integrations/sitemap-noindex.mjs).
+ * plus their absence from the sitemap (src/lib/sitemap.ts).
  *
  * AI bots are listed by their published user-agent tokens, split into the
  * ones that fetch a page to answer a user's question or build an AI search
@@ -65,7 +65,7 @@ export const GET: APIRoute = async ({ site: origin }) => {
   if (blocked.length > 0) {
     lines.push(...blocked.map((bot) => `User-agent: ${bot}`), 'Disallow: /', '');
   }
-  lines.push(`Sitemap: ${new URL('sitemap-index.xml', origin).href}`, '');
+  lines.push(`Sitemap: ${new URL('sitemap.xml', origin).href}`, '');
 
   return new Response(lines.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 };
