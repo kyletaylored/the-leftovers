@@ -682,7 +682,7 @@ from earlier decisions here.
 ## Nov 2026: EmDash CMS & Cloudflare Workers migration
 
 At the owner's request, the site migrated from **Pages CMS + GitHub Pages** to
-**EmDash CMS (`emdash@1.6`) + Cloudflare Workers (D1 + R2 + KV)** (with local
+**EmDash CMS (`emdash@1.8`) + Cloudflare Workers (D1 + R2 + KV)** (with local
 development running on `@astrojs/node` + SQLite `./data.db` + `./uploads`):
 
 - **Why:** Pages CMS required every non-technical content editor to create a
