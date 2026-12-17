@@ -31,7 +31,7 @@ npx emdash secrets generate --write .env   # creates EMDASH_ENCRYPTION_KEY (see 
 npx emdash init                            # runs EmDash SQLite migrations on ./data.db
 npm run seed                               # seeds all 11 collections, 15 blocks, sections, widgets & 75 images
 npm run dev                                # http://localhost:4321 and http://localhost:4321/_emdash/admin
-npm run sync:studio                        # syncs custom Byline fields, native SEO & live taxonomy counts
+npm run sync:studio                        # syncs custom Byline fields, native SEO, taxonomy counts & Page Copy sections field
 ```
 
 Open `http://localhost:4321/_emdash/admin` to sign in with Google, request an

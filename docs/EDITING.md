@@ -208,6 +208,12 @@ the page text. The Terms and Privacy Policy use it. Keep each point to one
 sentence, and when you change the policy, check the points still match it.
 The player app links to both pages when people sign up.
 
+**Extra page sections** adds the same ready-made sections as Landing pages
+(photo band, CTA strip, FAQ, gallery and the rest) to the bottom of a page,
+after its own text. Click **Add block**, pick a section, fill it in and
+publish. Leave it empty and the page looks as it always has. It works on
+Events, Join, Contact, Shop, Community, Gallery, Blog and the Privacy Policy.
+
 The **SEO** section is worth filling in properly:
 
 - **Search-result title** — up to about 60 characters. This is the blue link

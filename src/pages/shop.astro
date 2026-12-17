@@ -1,4 +1,5 @@
 ---
+import BlockRenderer from '@/components/BlockRenderer.astro';
 import { PortableText } from 'emdash/ui';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PageHeader from '@/components/PageHeader.astro';
@@ -183,4 +184,5 @@ const howPreordersWork = [
       )
     }
   </Section>
+  <BlockRenderer sections={page.data.sections} />
 </BaseLayout>

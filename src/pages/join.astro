@@ -3,6 +3,7 @@
  * /join — how to get on a squad, powered by EmDash `pages` (`join`), `faqs`,
  * and `site_config`.
  */
+import BlockRenderer from '@/components/BlockRenderer.astro';
 import { PortableText } from 'emdash/ui';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PageHeader from '@/components/PageHeader.astro';
@@ -71,4 +72,5 @@ const events = site.join.events.map((label) => ({ id: label, label }));
     <h2 class="mb-6 text-2xl text-bone sm:text-3xl">Questions</h2>
     <FaqAccordion items={faqs} class="max-w-3xl" />
   </Section>
+  <BlockRenderer sections={page.data.sections} />
 </BaseLayout>
