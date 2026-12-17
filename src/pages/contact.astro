@@ -1,4 +1,5 @@
 ---
+import BlockRenderer from '@/components/BlockRenderer.astro';
 import { PortableText } from 'emdash/ui';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PageHeader from '@/components/PageHeader.astro';
@@ -116,4 +117,5 @@ const routes: Array<{ icon: IconName; label: string; value: string; href: string
       <Button href="/join" size="sm">Send a join request</Button>
     </MascotCallout>
   </Section>
+  <BlockRenderer sections={page.data.sections} />
 </BaseLayout>

@@ -324,6 +324,23 @@ async function main() {
     }
   }
 
+  console.log('    Adding "Extra page sections" (blocks) to Page Copy if missing...');
+  // Page Copy gets the landing-page block builder as an optional
+  // "Extra page sections" field, rendered after each fixed route's own content.
+  const pageFields = await api('GET', '/schema/collections/pages/fields');
+  const pageFieldList = Array.isArray(pageFields) ? pageFields : (pageFields?.items ?? pageFields?.fields ?? []);
+  if (!pageFieldList.some((f) => f.slug === 'sections')) {
+    const blockTypeSlugs = JSON.parse(fs.readFileSync(repoPath('seed/seed.json'), 'utf8')).blockTypes.map(
+      (b) => b.slug,
+    );
+    await api('POST', '/schema/collections/pages/fields', {
+      slug: 'sections',
+      label: 'Extra page sections',
+      type: 'blocks',
+      validation: { allowedTypes: blockTypeSlugs, maxItems: 20 },
+    });
+  }
+
   // -------------------------------------------------------------------------
   // 4. Upgrade Block Types (`gallery` dropdown & `team` description)
   // -------------------------------------------------------------------------

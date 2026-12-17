@@ -11,6 +11,7 @@
  * Only events with a location get a SportsEvent node: Google requires one,
  * and a node without it is a Search Console error, not a partial result.
  */
+import BlockRenderer from '@/components/BlockRenderer.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PageHeader from '@/components/PageHeader.astro';
 import { getPageCopy } from '@/lib/cms';
@@ -196,4 +197,5 @@ const schema = upcoming.flatMap((event) => {
       })
     }
   </Section>
+  <BlockRenderer sections={page.data.sections} />
 </BaseLayout>

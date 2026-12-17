@@ -646,6 +646,12 @@ const collections = [
         },
       },
       { slug: 'content', label: 'Body copy', type: 'portableText', searchable: true },
+      {
+        slug: 'sections',
+        label: 'Extra page sections',
+        type: 'blocks',
+        validation: { allowedTypes: blockTypes.map((b) => b.slug), maxItems: 20 },
+      },
     ],
   },
   {
