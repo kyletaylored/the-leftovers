@@ -320,6 +320,18 @@ It's not in the navigation yet: add **Blog** (`/blog`) under **Navigation** in
 
 ---
 
+## Using an AI assistant
+
+You can let an AI app (ChatGPT, Claude, Copilot, Gemini and others) read and
+edit the site's content for you. In the admin sidebar, click **Connect your AI** (below
+**Settings**). Choose your app, follow its steps, then paste the prompt into
+your first chat. When you sign in, untick any permissions you don't need, like
+**Full administrative access**.
+
+The assistant signs in as you, so it can only do what your account can. Ask it
+to save drafts, and check them before you publish. To stop it, remove the
+connector in your app.
+
 ## What to do if something looks wrong
 
 1. **Check you saved.** Then give it 60 seconds and hard-refresh.
