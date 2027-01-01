@@ -12,6 +12,7 @@
  * BlogFilters (category and tag archives, a search box) sits above the lead
  * card. The page itself is left out of site search: it only repeats posts.
  */
+import BlockRenderer from '@/components/BlockRenderer.astro';
 import { getTaxonomyTerms, getWidgetArea } from 'emdash';
 import { PortableText } from 'emdash/ui';
 import BaseLayout from '@/layouts/BaseLayout.astro';
@@ -157,4 +158,5 @@ const schema = posts.length
       </Section>
     )
   }
+  <BlockRenderer sections={page.data.sections} />
 </BaseLayout>

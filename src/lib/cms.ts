@@ -43,6 +43,8 @@ export interface PageCopyEntry {
     heroImages: Array<{ image: EmDashMedia | string; alt: string }>;
     summary: string[];
     content: PortableTextBlock[];
+    /** Optional page-builder blocks shown after the page's own content. */
+    sections: Array<Record<string, any>>;
     seo: {
       title?: string;
       description?: string;
@@ -97,6 +99,7 @@ function mapPageCopy(raw: any): PageCopyEntry {
       heroImages,
       summary,
       content: Array.isArray(d.content) ? d.content : [],
+      sections: Array.isArray(d.sections) ? d.sections : [],
       seo: extractSeo(raw, d),
     },
   };

@@ -1,4 +1,5 @@
 ---
+import BlockRenderer from '@/components/BlockRenderer.astro';
 import { PortableText } from 'emdash/ui';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PageHeader from '@/components/PageHeader.astro';
@@ -46,4 +47,5 @@ const heroImages = await resolveHeroImages(page.data.heroImages);
       </Button>
     </div>
   </Section>
+  <BlockRenderer sections={page.data.sections} />
 </BaseLayout>

@@ -261,6 +261,223 @@ export interface Post {
   terms?: Record<string, TaxonomyTerm[]>;
 }
 
+export interface PageSectionsImpactBandV1Block {
+  _type: "impact_band";
+  _version: 1;
+  _key: string;
+  "eyebrow"?: string | null;
+  "title": string;
+  "body"?: string | null;
+  "image": { id: string; src?: string; alt?: string; caption?: string; width?: number; height?: number; filename?: string; mimeType?: string; blurhash?: string; dominantColor?: string; focalX?: number; focalY?: number; provider?: string; previewUrl?: string; meta?: Record<string, unknown>; darkVariant?: { id: string; src?: string; alt?: string; caption?: string; width?: number; height?: number; filename?: string; mimeType?: string; blurhash?: string; dominantColor?: string; focalX?: number; focalY?: number; provider?: string; previewUrl?: string; meta?: Record<string, unknown> } };
+  "stats"?: { "value": string; "label": string }[] | null;
+  "ctas"?: { "label": string; "href": string; "variant"?: "primary" | "outline" | "gold" | "ghost" | null }[] | null;
+  "ghost"?: string | null;
+  "align"?: "left" | "right" | null;
+  "tone"?: "ink" | "crimson" | "forest" | null;
+  "treatment"?: "fade" | "duotone" | null;
+  "wash"?: "fade" | "none" | null;
+  "backdrop"?: "auto" | "none" | "scrim" | "panel" | null;
+  "shift"?: number | null;
+  "focus"?: string | null;
+}
+
+export type PageSectionsImpactBandBlock = PageSectionsImpactBandV1Block;
+
+export interface PageSectionsStatementV1Block {
+  _type: "statement";
+  _version: 1;
+  _key: string;
+  "eyebrow"?: string | null;
+  "lines"?: { "line": string }[] | null;
+  "framed"?: boolean | null;
+}
+
+export type PageSectionsStatementBlock = PageSectionsStatementV1Block;
+
+export interface PageSectionsGalleryV1Block {
+  _type: "gallery";
+  _version: 1;
+  _key: string;
+  "gallery_slug": string;
+  "layout"?: "showcase" | "hero" | "peek" | "single" | null;
+}
+
+export interface PageSectionsGalleryV2Block {
+  _type: "gallery";
+  _version: 2;
+  _key: string;
+  "gallery_slug": "game-day" | "lone-star-2026" | "2026-season" | "tampa-bay-2026" | "world-cup-2025" | "midwest-2025" | "lone-star-2025" | "icpl-2025" | "nxl-2024" | "around-the-team";
+  "layout"?: "showcase" | "hero" | "peek" | "single" | null;
+}
+
+export type PageSectionsGalleryBlock = PageSectionsGalleryV1Block | PageSectionsGalleryV2Block;
+
+export interface PageSectionsTwoColumnV1Block {
+  _type: "two_column";
+  _version: 1;
+  _key: string;
+  "eyebrow"?: string | null;
+  "title": string;
+  "body"?: string | null;
+  "image"?: { id: string; src?: string; alt?: string; caption?: string; width?: number; height?: number; filename?: string; mimeType?: string; blurhash?: string; dominantColor?: string; focalX?: number; focalY?: number; provider?: string; previewUrl?: string; meta?: Record<string, unknown>; darkVariant?: { id: string; src?: string; alt?: string; caption?: string; width?: number; height?: number; filename?: string; mimeType?: string; blurhash?: string; dominantColor?: string; focalX?: number; focalY?: number; provider?: string; previewUrl?: string; meta?: Record<string, unknown> } } | null;
+  "steps"?: { "lead": string; "text": string }[] | null;
+  "ctas"?: { "label": string; "href": string; "variant"?: "primary" | "outline" | "gold" | "ghost" | null }[] | null;
+  "image_side"?: "left" | "right" | null;
+  "tone"?: "base" | "alt" | "topo" | "sand" | "seigaiha" | null;
+}
+
+export type PageSectionsTwoColumnBlock = PageSectionsTwoColumnV1Block;
+
+export interface PageSectionsFeatureRowV1Block {
+  _type: "feature_row";
+  _version: 1;
+  _key: string;
+  "eyebrow"?: string | null;
+  "title": string;
+  "body": string;
+  "image"?: { id: string; src?: string; alt?: string; caption?: string; width?: number; height?: number; filename?: string; mimeType?: string; blurhash?: string; dominantColor?: string; focalX?: number; focalY?: number; provider?: string; previewUrl?: string; meta?: Record<string, unknown>; darkVariant?: { id: string; src?: string; alt?: string; caption?: string; width?: number; height?: number; filename?: string; mimeType?: string; blurhash?: string; dominantColor?: string; focalX?: number; focalY?: number; provider?: string; previewUrl?: string; meta?: Record<string, unknown> } } | null;
+  "cta_label"?: string | null;
+  "cta_href"?: string | null;
+  "reverse"?: boolean | null;
+  "frame"?: "none" | "phone" | "browser" | null;
+  "frame_label"?: string | null;
+}
+
+export type PageSectionsFeatureRowBlock = PageSectionsFeatureRowV1Block;
+
+export interface PageSectionsThreeColumnV1Block {
+  _type: "three_column";
+  _version: 1;
+  _key: string;
+  "eyebrow"?: string | null;
+  "title"?: string | null;
+  "items"?: { "title": string; "body": string; "icon"?: "calendar" | "jersey" | "check" | "chat" | "bell" | "phone" | "wallet" | "users" | "lock" | "key" | "mail" | "pin" | "globe" | "trophy" | "leaderboard" | "search" | "camera" | "lantern" | "chopsticks" | "sponsor" | null }[] | null;
+  "layout"?: "card" | "inline" | "centered" | null;
+  "icon_style"?: "tile" | "circle" | null;
+  "tone"?: "base" | "alt" | "topo" | "sand" | "seigaiha" | null;
+}
+
+export type PageSectionsThreeColumnBlock = PageSectionsThreeColumnV1Block;
+
+export interface PageSectionsProseV1Block {
+  _type: "prose";
+  _version: 1;
+  _key: string;
+  "eyebrow"?: string | null;
+  "title"?: string | null;
+  "body": PortableTextBlock[];
+  "tone"?: "base" | "alt" | "topo" | "sand" | "seigaiha" | null;
+}
+
+export type PageSectionsProseBlock = PageSectionsProseV1Block;
+
+export interface PageSectionsQuoteV1Block {
+  _type: "quote";
+  _version: 1;
+  _key: string;
+  "eyebrow"?: string | null;
+  "title"?: string | null;
+  "quote": string;
+  "cite": string;
+  "source"?: string | null;
+  "source_url"?: string | null;
+  "image"?: { id: string; src?: string; alt?: string; caption?: string; width?: number; height?: number; filename?: string; mimeType?: string; blurhash?: string; dominantColor?: string; focalX?: number; focalY?: number; provider?: string; previewUrl?: string; meta?: Record<string, unknown>; darkVariant?: { id: string; src?: string; alt?: string; caption?: string; width?: number; height?: number; filename?: string; mimeType?: string; blurhash?: string; dominantColor?: string; focalX?: number; focalY?: number; provider?: string; previewUrl?: string; meta?: Record<string, unknown> } } | null;
+  "align"?: "left" | "right" | null;
+  "shift"?: number | null;
+  "focus"?: string | null;
+  "tone"?: "base" | "alt" | "topo" | "sand" | "seigaiha" | null;
+}
+
+export type PageSectionsQuoteBlock = PageSectionsQuoteV1Block;
+
+export interface PageSectionsAnnouncementV1Block {
+  _type: "announcement";
+  _version: 1;
+  _key: string;
+  "eyebrow"?: string | null;
+  "section_title"?: string | null;
+  "heading": string;
+  "body"?: string | null;
+  "ctas"?: { "label": string; "href": string; "variant"?: "primary" | "outline" | "gold" | "ghost" | null }[] | null;
+  "show_leagues"?: boolean | null;
+  "leagues_label"?: string | null;
+  "tone"?: "base" | "alt" | "topo" | "sand" | "seigaiha" | null;
+}
+
+export type PageSectionsAnnouncementBlock = PageSectionsAnnouncementV1Block;
+
+export interface PageSectionsCtaStripV1Block {
+  _type: "cta_strip";
+  _version: 1;
+  _key: string;
+  "eyebrow"?: string | null;
+  "title": string;
+  "body"?: string | null;
+  "ctas"?: { "label": string; "href": string; "variant"?: "primary" | "outline" | "gold" | "ghost" | null }[] | null;
+  "tone"?: "crimson" | "forest" | null;
+}
+
+export type PageSectionsCtaStripBlock = PageSectionsCtaStripV1Block;
+
+export interface PageSectionsNewsletterV1Block {
+  _type: "newsletter";
+  _version: 1;
+  _key: string;
+  "eyebrow"?: string | null;
+  "title"?: string | null;
+  "body"?: string | null;
+  "tone"?: "base" | "alt" | "topo" | "sand" | "seigaiha" | null;
+}
+
+export type PageSectionsNewsletterBlock = PageSectionsNewsletterV1Block;
+
+export interface PageSectionsTeamV1Block {
+  _type: "team";
+  _version: 1;
+  _key: string;
+  "eyebrow"?: string | null;
+  "title"?: string | null;
+  "tone"?: "base" | "alt" | "topo" | "sand" | "seigaiha" | null;
+}
+
+export type PageSectionsTeamBlock = PageSectionsTeamV1Block;
+
+export interface PageSectionsFaqV1Block {
+  _type: "faq";
+  _version: 1;
+  _key: string;
+  "eyebrow"?: string | null;
+  "title"?: string | null;
+  "tone"?: "base" | "alt" | "topo" | "sand" | "seigaiha" | null;
+}
+
+export type PageSectionsFaqBlock = PageSectionsFaqV1Block;
+
+export interface PageSectionsPostsV1Block {
+  _type: "posts";
+  _version: 1;
+  _key: string;
+  "eyebrow"?: string | null;
+  "title"?: string | null;
+  "count"?: number | null;
+  "layout"?: "cards" | "list" | null;
+  "tone"?: "base" | "alt" | "topo" | "sand" | "seigaiha" | null;
+}
+
+export type PageSectionsPostsBlock = PageSectionsPostsV1Block;
+
+export interface PageSectionsDividerV1Block {
+  _type: "divider";
+  _version: 1;
+  _key: string;
+  "ornament"?: "peaks" | "field" | "cloud" | null;
+  "spacing"?: "sm" | "md" | "lg" | null;
+}
+
+export type PageSectionsDividerBlock = PageSectionsDividerV1Block;
+
+export type PageSectionsBlock = PageSectionsImpactBandBlock | PageSectionsStatementBlock | PageSectionsGalleryBlock | PageSectionsTwoColumnBlock | PageSectionsFeatureRowBlock | PageSectionsThreeColumnBlock | PageSectionsProseBlock | PageSectionsQuoteBlock | PageSectionsAnnouncementBlock | PageSectionsCtaStripBlock | PageSectionsNewsletterBlock | PageSectionsTeamBlock | PageSectionsFaqBlock | PageSectionsPostsBlock | PageSectionsDividerBlock;
+
 export interface Page {
   id: string;
   slug: string | null;
@@ -271,6 +488,7 @@ export interface Page {
   hero_images?: { "image": { id: string; src?: string; alt?: string; caption?: string; width?: number; height?: number; filename?: string; mimeType?: string; blurhash?: string; dominantColor?: string; focalX?: number; focalY?: number; provider?: string; previewUrl?: string; meta?: Record<string, unknown>; darkVariant?: { id: string; src?: string; alt?: string; caption?: string; width?: number; height?: number; filename?: string; mimeType?: string; blurhash?: string; dominantColor?: string; focalX?: number; focalY?: number; provider?: string; previewUrl?: string; meta?: Record<string, unknown> } } }[];
   summary_points?: { "point": string }[];
   content?: PortableTextBlock[];
+  sections?: PageSectionsBlock[];
   createdAt: Date;
   updatedAt: Date;
   publishedAt: Date | null;
@@ -486,6 +704,39 @@ export interface SiteConfig {
   terms?: Record<string, TaxonomyTerm[]>;
 }
 
+export interface EmvbPage {
+  id: string;
+  slug: string | null;
+  status: string;
+  title: string;
+  layout?: unknown;
+  canvas_mode?: "site-layout" | "blank";
+  createdAt: Date;
+  updatedAt: Date;
+  publishedAt: Date | null;
+  byline?: BylineSummary | null;
+  bylines?: ContentBylineCredit[];
+  terms?: Record<string, TaxonomyTerm[]>;
+}
+
+export interface EmvbThemePart {
+  id: string;
+  slug: string | null;
+  status: string;
+  title: string;
+  layout?: unknown;
+  part_type: "header" | "footer" | "error_404" | "search_results" | "single_page" | "single_post" | "archive" | "loop_item" | "section" | "page_template" | "popup" | "float";
+  conditions?: unknown;
+  triggers?: unknown;
+  float?: unknown;
+  createdAt: Date;
+  updatedAt: Date;
+  publishedAt: Date | null;
+  byline?: BylineSummary | null;
+  bylines?: ContentBylineCredit[];
+  terms?: Record<string, TaxonomyTerm[]>;
+}
+
 export interface PostReferences {
   related_event: ReferencePage<Event>;
 }
@@ -503,6 +754,8 @@ declare module "emdash" {
     products: Product;
     sponsors: Sponsor;
     site_config: SiteConfig;
+    emvb_pages: EmvbPage;
+    emvb_theme_parts: EmvbThemePart;
   }
   interface EmDashCollectionReferences {
     posts: PostReferences;

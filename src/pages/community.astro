@@ -1,4 +1,5 @@
 ---
+import BlockRenderer from '@/components/BlockRenderer.astro';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import PageHeader from '@/components/PageHeader.astro';
 import { getGalleries, getPageCopy } from '@/lib/cms';
@@ -125,4 +126,5 @@ const channels: Channel[] = ([
       body="Event dates, roster openings and jersey drops. A few emails a season, never more, and no tracking pixels."
     />
   </Section>
+  <BlockRenderer sections={page.data.sections} />
 </BaseLayout>

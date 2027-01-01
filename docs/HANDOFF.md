@@ -1,7 +1,7 @@
 # Handoff: The Leftovers website
 
 **Start here** if you're picking this project up, whether you're a person or an
-agent. It covers what the site is, what state it's in (as of **3 Dec 2026**),
+agent. It covers what the site is, what state it's in (as of **17 Dec 2026**),
 how to work on it without breaking its rules, and what's left to do. Everything
 else in `docs/` goes deeper on one topic.
 
@@ -324,6 +324,13 @@ inline-styled HTML into the repo.
 
 ### Needs the team (decisions or content, not code)
 
+- **Add "Extra page sections" to Page Copy in production.** The code renders
+   it (Dec 2026), but production D1 doesn't have the field yet, so editors
+   can't see it. Add it once in **Content Types → Page Copy**: a **Blocks**
+   field, slug `sections`, label "Extra page sections", allowing the same
+   block types as Landing pages. Don't run the whole `npm run sync:studio`
+   against production for this: it also rewrites site settings, bylines and
+   widgets.
 - **Finish the Search Console setup.** It's connected (its structured-data
    notices are arriving). Submit `/sitemap.xml` (it replaced `/sitemap-index.xml`, which still works), then
    import into Bing Webmaster Tools. Steps in

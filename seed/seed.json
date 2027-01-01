@@ -1424,6 +1424,31 @@
           "label": "Body copy",
           "type": "portableText",
           "searchable": true
+        },
+        {
+          "slug": "sections",
+          "label": "Extra page sections",
+          "type": "blocks",
+          "validation": {
+            "allowedTypes": [
+              "impact_band",
+              "statement",
+              "gallery",
+              "two_column",
+              "feature_row",
+              "three_column",
+              "prose",
+              "quote",
+              "announcement",
+              "cta_strip",
+              "newsletter",
+              "team",
+              "faq",
+              "posts",
+              "divider"
+            ],
+            "maxItems": 20
+          }
         }
       ]
     },
