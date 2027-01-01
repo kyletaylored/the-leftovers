@@ -12,6 +12,24 @@ import { sqlite } from 'emdash/db';
 import { discord } from './src/auth/discord.ts';
 import { localDevEmail } from './src/plugins/local-dev-email.ts';
 import { requireMediaAlt } from './src/plugins/require-media-alt.ts';
+import { mcpSetup } from './src/plugins/mcp-setup/index.ts';
+
+/** The "Connect your AI" admin page: our names and the house rules for assistants. */
+const mcpSetupOptions = {
+  serverName: 'leftovers',
+  stagingServerName: 'leftovers-staging',
+  displayName: 'The Leftovers',
+  productionHosts: ['theleftoverspb.com', 'www.theleftoverspb.com'],
+  starterPrompt: `You're helping edit The Leftovers paintball team website through its EmDash connector.
+
+Rules:
+- Save changes as drafts. Don't publish unless I say so.
+- Don't invent results, sponsors, players or photos. Ask me instead.
+- Every image needs alt text.
+- Dates are in UTC.
+
+Start by telling me what you can see on the site and what you can help me with.`,
+};
 
 /**
  * Local development (`npm run dev`, `npm run build`) runs on `@astrojs/node`
@@ -85,6 +103,7 @@ export default defineConfig({
               : {}),
             plugins: [
               requireMediaAlt(),
+              mcpSetup(mcpSetupOptions),
               cloudflareEmail({
                 binding: 'EMAIL',
                 from: {
@@ -104,7 +123,7 @@ export default defineConfig({
             objectCache: memoryCache(),
             admin: adminBranding,
             authProviders: [google(), discord()],
-            plugins: [requireMediaAlt(), localDevEmail()],
+            plugins: [requireMediaAlt(), localDevEmail(), mcpSetup(mcpSetupOptions)],
           },
     ),
   ],
